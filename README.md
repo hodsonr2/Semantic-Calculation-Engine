@@ -13,7 +13,7 @@ coordination, and controlled changes of literary voice.
 
 ## What works today
 
-The public engine (current version 0.1.1) uses conventional acyclic dependency graphs
+The public engine (current version 0.1.2) uses conventional acyclic dependency graphs
 and explicit three-valued logic. It provides:
 
 - Declared propositions, dependencies, epistemic classifications and provenance.
@@ -22,6 +22,9 @@ and explicit three-valued logic. It provides:
   alternatives kept separate.
 - Snapshot consistency checking and controlled reconstruction of propositions.
 - Exact-label factorization and expansion of structured relationship records.
+- Exact finite-domain zero-residual search with hard constraints, signed nonlinear
+  edit-interaction costs, equally optimal alternatives, and partial information
+  pruning. Optional projection finds known invariants across all selected zeros.
 - Scoped manuscript revision: preserve unchanged paragraphs, declared claims,
   protected expressions, and a separate voice contract.
 
@@ -43,6 +46,8 @@ python experiments/benchmark.py
 python -m sce evaluate fixtures/estate.json > snapshot.json
 python -m sce intervene fixtures/estate.json snapshot.json fixtures/estate-transaction.json > candidate.json
 python -m sce inspect fixtures/estate.json candidate.json
+python -m sce zeros fixtures/estate.json snapshot.json fixtures/estate-zero-request.json
+python experiments/zero_search.py
 python -m sce revise fixtures/manuscript.json fixtures/revision-transaction.json
 ```
 
@@ -68,7 +73,11 @@ The public test suite and benchmark are independently reproducible with
 synthetic data only. Version 0.1.1 caches immutable graph plans and digests,
 with a measured localized-update speedup against the initial version. Dense
 updates remain faster with complete evaluation. See the exact comparison in
-reports/benchmark-0.1.1.json and the preregistered prediction.
+reports/benchmark-0.1.1.json and the preregistered prediction. Version 0.1.2
+adds exact zero-residual search, signed nonlinear scoring and projection across
+valid outcomes. See [semantic zero search](docs/ZERO_SEARCH.md), the benchmark
+and independent oracle tests. Worst-case enumeration is exponential; the
+solver is intended as a reference for subsequent compiled/factored computation.
 
 See [writing workflow](docs/WRITING_WORKFLOW.md) for how an assistant should use
 the engine during substantial writing and revision, even when its user does not
@@ -87,6 +96,7 @@ when it predicts a measurable difference from those conventional alternatives.
 | `sce/engine.py` | Model, dependencies, evaluation, counterfactual interventions, alternatives, controlled expansion |
 | `sce/legacy.py` | Lossless adapter and exact-label factorization for a prior relation record format |
 | `sce/revision.py` | Revision scope and declared content/voice constraints |
+| `sce/zeros.py` | Exact constraint search, nonlinear cost, invariant projection |
 | `sce/__main__.py` | Command-line interface |
 | `tests/` | Independent oracle, regression tests, negative controls |
 | `fixtures/` | Synthetic scenarios and revision examples |

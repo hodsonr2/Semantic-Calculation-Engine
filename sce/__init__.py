@@ -1,3 +1,4 @@
 """Executable, auditable semantic operations. No external dependencies."""
-__version__ = "0.1.1"
+__version__ = "0.1.2"
 from .engine import Program, State, evaluate, intervene, compare, alternatives, digest
+from .zeros import search_zeros

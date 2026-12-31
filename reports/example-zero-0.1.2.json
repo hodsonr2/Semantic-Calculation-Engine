@@ -1,0 +1,74 @@
+{
+  "status": "verified_zeros",
+  "objective": "minimum_cost",
+  "search_exhausted": true,
+  "optimality_proven": true,
+  "selected_count_complete": true,
+  "selected_count": 1,
+  "minimum_score_seen": 2,
+  "solutions_truncated": false,
+  "solutions": [
+    {
+      "assignment": {
+        "debt_paid": true,
+        "storm": false
+      },
+      "score": 2,
+      "constraint_values": {
+        "transfer_can_proceed": true
+      },
+      "transaction": {
+        "id": "zero-8b33cc486ec11efc7dc44bef",
+        "expected_state_sha256": "d6f8520082dcbaa791ec628eba441503073730165aba9debac8119e902bb61b4",
+        "changes": [
+          {
+            "id": "debt_paid",
+            "old": false,
+            "new": true
+          },
+          {
+            "id": "storm",
+            "old": true,
+            "new": false
+          }
+        ]
+      },
+      "candidate_sha256": "56a4b8e12865d26398864acdfacf21645eedcb7b71de7cbfa85e108b96022cc6"
+    }
+  ],
+  "counts": {
+    "evaluated_states": 5,
+    "rule_evaluations": 30,
+    "constraint_pruned_subtrees": 2,
+    "cost_pruned_subtrees": 0,
+    "unresolved_leaves": 0,
+    "verified_zero_leaves_seen": 1
+  },
+  "projection": {
+    "transfer_authorized": {
+      "observed_options": [
+        true
+      ],
+      "known_invariant": true,
+      "options_complete": true,
+      "observed_variation": false
+    },
+    "transfer_can_proceed": {
+      "observed_options": [
+        true
+      ],
+      "known_invariant": true,
+      "options_complete": true,
+      "observed_variation": false
+    },
+    "road_closed": {
+      "observed_options": [
+        false
+      ],
+      "known_invariant": true,
+      "options_complete": true,
+      "observed_variation": false
+    }
+  },
+  "limits": "All results are relative to explicit model, authorized input domains and stated scores. Unknown is not a verified zero. Pruned counts are subtrees; budget/stored result limits are explicit. Projection reports single-node possibilities and loses joint correlations. This is not source entailment or proof of literary quality."
+}

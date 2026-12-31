@@ -1,0 +1,26 @@
+{
+  "expected_state_sha256": "d6f8520082dcbaa791ec628eba441503073730165aba9debac8119e902bb61b4",
+  "domains": {
+    "debt_paid": [
+      false,
+      true
+    ],
+    "storm": [
+      false,
+      true
+    ]
+  },
+  "constraints": [
+    {
+      "id": "transfer_can_proceed",
+      "value": true
+    }
+  ],
+  "objective": "minimum_cost",
+  "project": [
+    "transfer_authorized",
+    "transfer_can_proceed",
+    "road_closed"
+  ],
+  "max_evaluations": 100
+}

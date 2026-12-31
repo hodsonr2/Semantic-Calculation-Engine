@@ -1,0 +1,53 @@
+{
+  "version": "0.1.2",
+  "cases": [
+    {
+      "variables": 8,
+      "complete_assignments_baseline": 128,
+      "full_rule_evaluations": 4480,
+      "solver_evaluated_partial_or_complete": 16,
+      "solver_rule_evaluations": 560,
+      "pruned_subtrees": 7,
+      "zero_count": 1,
+      "score": 8,
+      "exact_matches_independent_oracle": true,
+      "exhaustive_median_ms": 7.808,
+      "solver_median_ms": 0.807
+    },
+    {
+      "variables": 12,
+      "complete_assignments_baseline": 2048,
+      "full_rule_evaluations": 112640,
+      "solver_evaluated_partial_or_complete": 24,
+      "solver_rule_evaluations": 1320,
+      "pruned_subtrees": 11,
+      "zero_count": 1,
+      "score": 12,
+      "exact_matches_independent_oracle": true,
+      "exhaustive_median_ms": 103.536,
+      "solver_median_ms": 2.385
+    },
+    {
+      "variables": 16,
+      "complete_assignments_baseline": 32768,
+      "full_rule_evaluations": 2457600,
+      "solver_evaluated_partial_or_complete": 32,
+      "solver_rule_evaluations": 2400,
+      "pruned_subtrees": 15,
+      "zero_count": 1,
+      "score": 16,
+      "exact_matches_independent_oracle": true,
+      "exhaustive_median_ms": 2143.163,
+      "solver_median_ms": 3.155
+    }
+  ],
+  "repetitions": 3,
+  "prediction_met_12_variables": true,
+  "limits": [
+    "Structured synthetic chain strongly favors pruning; worst-case search remains exponential.",
+    "Exhaustive baseline uses same graph evaluation; closed-form independent oracle confirms result.",
+    "A specialized equality-chain algorithm is better than either generic method; no unique novel architecture claim.",
+    "Projection eliminates variables only for single-node possible values; it loses joint correlations and is not a lossless compression.",
+    "Nonlinear score correctness tested against exhaustive independent integer-polynomial oracle; no learned costs, semantic extraction or prose evaluation."
+  ]
+}

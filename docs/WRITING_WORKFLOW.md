@@ -21,6 +21,11 @@ or voice.
   revision-bound intervention, inspect the trace and compare to full evaluation.
   Never infer missing source data as false, or promote hypothetical output to a
   source fact.
+- Counterfactual search: declare hard prime constraints, authorized variable domains,
+  and transparent edit costs including nonlinear terms where justified. Use the
+  zero solver to calculate admissible minimum-cost or all valid scenarios;
+  preserve tied candidates and report incomplete search. Review source semantics
+  independently before adopting a candidate.
 - Text revision: use a private manuscript fixture matching the revision schema,
   retain the declared voice contract, record exact paragraph identities and
   protected expressions. Use the CLI revision or Python module. Verify all

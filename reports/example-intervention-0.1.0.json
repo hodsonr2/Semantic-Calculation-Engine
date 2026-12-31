@@ -1,0 +1,38 @@
+{
+  "snapshot": {
+    "program_sha256": "7d58992aa78f6f0a161a73238bb951e39ad680ad486e594637aacbfcf2593a33",
+    "kind": "counterfactual",
+    "interventions": [
+      "authenticate-letter-disputed"
+    ],
+    "values": {
+      "letter_valid": null,
+      "witness_present": true,
+      "debt_paid": false,
+      "storm": true,
+      "debt_outstanding": true,
+      "road_closed": true,
+      "transfer_blocked": true,
+      "no_block": false,
+      "transfer_authorized": null,
+      "transfer_can_proceed": false
+    }
+  },
+  "sha256": "b16af036135fa2809a9b547936e8fe5bddf70aa381474197172dc07deabd2037",
+  "trace": {
+    "evaluated_rules": [
+      "transfer_authorized",
+      "transfer_can_proceed"
+    ],
+    "changed": {
+      "letter_valid": {
+        "before": true,
+        "after": null
+      },
+      "transfer_authorized": {
+        "before": true,
+        "after": null
+      }
+    }
+  }
+}

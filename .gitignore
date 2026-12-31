@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.venv/
+
+# Never add private manuscript data, research archive or Git bundles.
+private/
+legacy/
+*.bundle
+*.zip
+.env

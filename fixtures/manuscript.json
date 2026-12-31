@@ -1,0 +1,9 @@
+{
+  "schema":1,
+  "project":"synthetic_nonfiction",
+  "voice_contract":"Persuasive, continuous nonfiction prose. Preserve qualifications, existing argument and unchanged passages; avoid staccato one-sentence paragraphs. Not an excerpt from The Karma Level.",
+  "paragraphs":[
+    {"id":"p1","text":"A machine need not be an incomplete animal. That possibility requires examination.","claim_ids":["claim1","qualification"],"protected_phrases":["need not"]},
+    {"id":"p2","text":"A difference in organization is not proof of a difference in purpose. These claims must be tested separately.","claim_ids":["claim2"],"protected_phrases":["not proof"]}
+  ]
+}

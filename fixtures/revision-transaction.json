@@ -1,0 +1,18 @@
+{
+  "mode": "revision",
+  "expected_manuscript_sha256": "ddc30cfec2e084b7200ad02772137cbd25aec85fddfb476f086bb1bcd4205e97",
+  "allowed_paragraphs": [
+    "p1"
+  ],
+  "replacements": [
+    {
+      "id": "p1",
+      "expected_old_text_sha256": "9f55aad7bbe76f86e3c9b71e1d7854c229739971de9a978527027b8bbf427e8c",
+      "text": "A machine need not be an incomplete animal. We must examine that possibility without assuming the result.",
+      "declared_claim_ids": [
+        "claim1",
+        "qualification"
+      ]
+    }
+  ]
+}

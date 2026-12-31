@@ -1,0 +1,11 @@
+{
+  "id": "authenticate-letter-disputed",
+  "expected_state_sha256": "d6f8520082dcbaa791ec628eba441503073730165aba9debac8119e902bb61b4",
+  "changes": [
+    {
+      "id": "letter_valid",
+      "old": true,
+      "new": null
+    }
+  ]
+}

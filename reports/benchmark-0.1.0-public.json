@@ -1,0 +1,28 @@
+{
+  "version": "0.1.0",
+  "experiment": "disjoint-branches-v1",
+  "python": "3.12.16",
+  "input_count": 200,
+  "rule_count": 400,
+  "full_rule_evaluations": 400,
+  "incremental_rule_evaluations": 2,
+  "changed_node_count": 2,
+  "unchanged_node_count": 598,
+  "full_and_incremental_equal": true,
+  "timing_repetitions": 30,
+  "median_incremental_ms": 7.134,
+  "median_full_ms": 1.158,
+  "synthetic_relations": {
+    "rows": 65,
+    "flat_json_bytes": 7886,
+    "factored_json_bytes": 6999,
+    "exact_roundtrip": true
+  },
+  "limits": [
+    "Synthetic graph favors localized edits; not representative of entire manuscripts.",
+    "Both paths use standard DAG algorithms; no distinctive Reasoning Unit result.",
+    "Topology, hashing, snapshot copying and diffing still scan global state; rule counts do not measure total cost.",
+    "Synthetic byte counts include all preserved row metadata; not model token counts or net compression against original prose.",
+    "No LLM comparator, automatic extraction, semantic fidelity or prose voice improvement measured."
+  ]
+}

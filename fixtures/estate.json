@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "project": "synthetic_estate_narrative",
+  "facts": [
+    {"id":"letter_valid", "value":true, "status":"hypothesis","source":"synthetic case: letter authorizes transfer if authenticated","label":"The letter is authentic"},
+    {"id":"witness_present", "value":true, "status":"observation","source":"synthetic case: witness present at signing","label":"The witness is present"},
+    {"id":"debt_paid", "value":false, "status":"observation","source":"synthetic case: debt remains outstanding","label":"The debt has been paid"},
+    {"id":"storm", "value":true, "status":"observation","source":"synthetic case: storm closes the road","label":"There is a storm"}
+  ],
+  "rules": [
+    {"id":"transfer_authorized","op":"and","args":["letter_valid","witness_present"],"label":"Transfer is authorized"},
+    {"id":"debt_outstanding","op":"not","args":["debt_paid"],"label":"Debt remains outstanding"},
+    {"id":"transfer_blocked","op":"or","args":["debt_outstanding","storm"],"label":"Transfer is blocked"},
+    {"id":"no_block","op":"not","args":["transfer_blocked"],"label":"No transfer block remains"},
+    {"id":"transfer_can_proceed","op":"and","args":["transfer_authorized","no_block"],"label":"Transfer can proceed"},
+    {"id":"road_closed","op":"copy","args":["storm"],"label":"The road is closed"}
+  ]
+}

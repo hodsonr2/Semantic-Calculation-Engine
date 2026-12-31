@@ -1,0 +1,43 @@
+{
+  "manuscript": {
+    "schema": 1,
+    "project": "synthetic_nonfiction",
+    "voice_contract": "Persuasive, continuous nonfiction prose. Preserve qualifications, existing argument and unchanged passages; avoid staccato one-sentence paragraphs. Not an excerpt from The Karma Level.",
+    "paragraphs": [
+      {
+        "id": "p1",
+        "text": "A machine need not be an incomplete animal. We must examine that possibility without assuming the result.",
+        "claim_ids": [
+          "claim1",
+          "qualification"
+        ],
+        "protected_phrases": [
+          "need not"
+        ]
+      },
+      {
+        "id": "p2",
+        "text": "A difference in organization is not proof of a difference in purpose. These claims must be tested separately.",
+        "claim_ids": [
+          "claim2"
+        ],
+        "protected_phrases": [
+          "not proof"
+        ]
+      }
+    ]
+  },
+  "sha256": "f6b5f19092f6645b5afe8cd552de15f620d1fb28bd5597fb68fa26817b2ad363",
+  "report": {
+    "status": "candidate; voice and semantic fidelity not adjudicated",
+    "changed_paragraphs": [
+      "p1"
+    ],
+    "unchanged_paragraphs": [
+      "p2"
+    ],
+    "declared_claim_inventory_preserved": true,
+    "voice_contract_preserved": true
+  },
+  "text": "A machine need not be an incomplete animal. We must examine that possibility without assuming the result.\n\nA difference in organization is not proof of a difference in purpose. These claims must be tested separately."
+}

@@ -9,8 +9,11 @@ Implements an ordinary primal/interaction hypergraph baseline for Issue #1:
 - Every declared scope is validated against variable keys, and callbacks
   receive only their declared scope projection to catch undeclared dependencies.
   Callbacks must be pure and deterministic.
-- Exact global optimality uses tol=0.0 by default with finite numeric validation
-  so local approximate ties cannot falsely compose across independent factors.
+- Exact global optimality uses exact rational arithmetic (Fraction) internally
+  so large float sums (e.g. 1e308 + 1e308), precision loss (e.g. 1e20 + 1.0),
+  and rational comparisons never overflow or silently round.
+- Nonzero tol is rejected when combining exact Fraction/float objectives to
+  prevent false local tie composition across independent factors.
 - Connected components yield an exact Cartesian-product factorization over
   independent subproblems.
 - Optimal solution families are represented as a product of per-factor optimal
@@ -115,12 +118,20 @@ class _UnionFind:
                 self.parent[ra] = rb
 
 
-def _validate_finite_cost(value: Any, term_name: str) -> Numeric:
+def _to_exact_cost(value: Any, term_name: str) -> Fraction:
+    """Validate a finite numeric cost and convert to exact Fraction."""
     if isinstance(value, bool) or not isinstance(value, (int, float, Fraction)):
         raise ValueError(f"Cost term '{term_name}' returned non-numeric value: {value!r}")
-    if isinstance(value, float) and not math.isfinite(value):
-        raise ValueError(f"Cost term '{term_name}' returned non-finite cost: {value!r}")
-    return value
+    if isinstance(value, float):
+        if not math.isfinite(value):
+            raise ValueError(f"Cost term '{term_name}' returned non-finite cost: {value!r}")
+        return Fraction.from_float(value)
+    return Fraction(value)
+
+
+def _format_exact_cost(value: Fraction) -> Union[int, Fraction]:
+    """Return int for whole numbers and Fraction otherwise to preserve exactness."""
+    return value.numerator if value.denominator == 1 else value
 
 
 def _project_assignment(assign: Assignment, scope: Tuple[str, ...]) -> Assignment:
@@ -134,7 +145,6 @@ def validate_problem(problem: FactorizedProblem) -> None:
     for var, domain in problem.variables.items():
         if len(domain) == 0:
             raise ValueError(f"Variable '{var}' has an empty domain.")
-        # Check uniqueness without assuming all values are hashable.
         seen: List[Any] = []
         for val in domain:
             if any(val == existing and type(val) is type(existing) for existing in seen):
@@ -202,22 +212,36 @@ def solve_factorized(
     max_states_per_component: int = 100_000,
     tol: float = 0.0,
 ) -> FactorizedSolution:
-    """Solve each connected component independently and return product form.
+    """Solve each connected component independently and return exact product form.
 
     Args:
         problem: Finite-domain problem with validated scopes and unique domains.
-        max_states_per_component: Must be a positive integer. Components whose
-            Cartesian domain size exceeds this cap are marked incomplete.
-        tol: Tie tolerance for local optimality. Defaults to 0.0 (exact equality)
-            because local approximate ties do not compose into exact global
-            optimal sets. Must be non-negative and finite.
+        max_states_per_component: Must be a positive ``int`` (booleans and floats
+            are rejected). Components whose Cartesian domain size exceeds this
+            cap are marked incomplete.
+        tol: Tie tolerance for local optimality. Only exact equality (``tol == 0``)
+            is supported because approximate local ties do not compose cleanly
+            into exact global optimal solution families.
     """
-    if isinstance(max_states_per_component, bool) or max_states_per_component <= 0:
+    if isinstance(max_states_per_component, bool) or not isinstance(
+        max_states_per_component, int
+    ) or max_states_per_component <= 0:
         raise ValueError(
-            f"max_states_per_component must be a positive integer, got {max_states_per_component!r}."
+            "max_states_per_component must be a positive integer, "
+            f"got {max_states_per_component!r}."
         )
-    if isinstance(tol, bool) or not isinstance(tol, (int, float)) or not math.isfinite(tol) or tol < 0.0:
+    if (
+        isinstance(tol, bool)
+        or not isinstance(tol, (int, float, Fraction))
+        or (isinstance(tol, float) and not math.isfinite(tol))
+        or tol < 0
+    ):
         raise ValueError(f"tol must be a finite non-negative number, got {tol!r}.")
+    if tol != 0:
+        raise ValueError(
+            "Nonzero tol is not supported for exact factorized optimal families "
+            f"(got {tol!r}); use tol=0.0 for exact rational optimality."
+        )
 
     validate_problem(problem)
 
@@ -237,14 +261,14 @@ def solve_factorized(
                 complete=True,
             )
 
-    global_cost: Numeric = 0
+    global_cost = Fraction(0)
     for term in global_terms:
-        global_cost = global_cost + _validate_finite_cost(term.fn({}), term.name)
+        global_cost += _to_exact_cost(term.fn({}), term.name)
 
     if not problem.variables:
         return FactorizedSolution(
             factors=(),
-            min_cost=global_cost,
+            min_cost=_format_exact_cost(global_cost),
             total_optimal_count=1,
             total_states_explored=1,
             representation_size=0,
@@ -254,6 +278,7 @@ def solve_factorized(
 
     components = discover_components(problem)
     factors: List[FactorSolution] = []
+    exact_min_costs: List[Fraction] = []
     total_states = 0
     repr_size = 0
     all_complete = True
@@ -276,7 +301,7 @@ def solve_factorized(
             continue
 
         local_constraints, local_terms = _local_constraints_and_terms(problem, comp_vars)
-        best_cost: Optional[Numeric] = None
+        best_cost: Optional[Fraction] = None
         best_assignments: List[Tuple[Any, ...]] = []
         explored = 0
 
@@ -287,36 +312,28 @@ def solve_factorized(
                 c.predicate(_project_assignment(assign, c.scope)) for c in local_constraints
             ):
                 continue
-            cost: Numeric = 0
+            cost = Fraction(0)
             for t in local_terms:
-                cost = cost + _validate_finite_cost(
+                cost += _to_exact_cost(
                     t.fn(_project_assignment(assign, t.scope)), t.name
                 )
-            if best_cost is None:
+            if best_cost is None or cost < best_cost:
                 best_cost = cost
                 best_assignments = [values]
-            elif tol == 0.0:
-                if cost < best_cost:
-                    best_cost = cost
-                    best_assignments = [values]
-                elif cost == best_cost:
-                    best_assignments.append(values)
-            else:
-                if cost < best_cost - tol:
-                    best_cost = cost
-                    best_assignments = [values]
-                elif abs(cost - best_cost) <= tol:
-                    best_assignments.append(values)
+            elif cost == best_cost:
+                best_assignments.append(values)
 
         total_states += explored
         repr_size += len(best_assignments)
         if best_cost is None:
             any_unsat = True
+        else:
+            exact_min_costs.append(best_cost)
 
         factors.append(
             FactorSolution(
                 variables=comp_vars,
-                min_cost=best_cost,
+                min_cost=None if best_cost is None else _format_exact_cost(best_cost),
                 optimal_assignments=tuple(best_assignments),
                 states_explored=explored,
                 complete=True,
@@ -345,15 +362,12 @@ def solve_factorized(
             complete=False,
         )
 
-    total_cost: Numeric = global_cost
-    for f in factors:
-        if f.min_cost is not None:
-            total_cost = total_cost + f.min_cost
+    total_cost = global_cost + sum(exact_min_costs, Fraction(0))
     total_count = math.prod(f.optimal_count for f in factors)
 
     return FactorizedSolution(
         factors=tuple(factors),
-        min_cost=total_cost,
+        min_cost=_format_exact_cost(total_cost),
         total_optimal_count=total_count,
         total_states_explored=total_states,
         representation_size=repr_size,

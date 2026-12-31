@@ -1,5 +1,6 @@
 """Tests for the connected-component factorized optimal-family solver (Issue #1)."""
 
+from fractions import Fraction
 from itertools import product
 import math
 import random
@@ -15,16 +16,20 @@ from sce.factorized import (
 )
 
 
-def brute_force_optimal(problem: FactorizedProblem, tol: float = 0.0):
+def brute_force_optimal(problem: FactorizedProblem):
     global_constraints = [c for c in problem.constraints if len(c.scope) == 0]
     global_terms = [t for t in problem.cost_terms if len(t.scope) == 0]
     if any(not c.predicate({}) for c in global_constraints):
-        return None, 0
-    global_cost = sum(t.fn({}) for t in global_terms)
+        return None, set()
+    global_cost = sum(
+        (Fraction.from_float(t.fn({})) if isinstance(t.fn({}), float) else Fraction(t.fn({}))
+         for t in global_terms),
+        Fraction(0),
+    )
 
     names = tuple(sorted(problem.variables.keys()))
     if not names:
-        return global_cost, 1
+        return global_cost, {()}
 
     domains = [problem.variables[n] for n in names]
     local_constraints = [c for c in problem.constraints if len(c.scope) > 0]
@@ -36,22 +41,15 @@ def brute_force_optimal(problem: FactorizedProblem, tol: float = 0.0):
         assign = dict(zip(names, values))
         if not all(c.predicate({v: assign[v] for v in c.scope}) for c in local_constraints):
             continue
-        cost = global_cost + sum(t.fn({v: assign[v] for v in t.scope}) for t in local_terms)
-        if best_cost is None:
+        cost = global_cost
+        for t in local_terms:
+            val = t.fn({v: assign[v] for v in t.scope})
+            cost += Fraction.from_float(val) if isinstance(val, float) else Fraction(val)
+        if best_cost is None or cost < best_cost:
             best_cost = cost
             best_worlds = {values}
-        elif tol == 0.0:
-            if cost < best_cost:
-                best_cost = cost
-                best_worlds = {values}
-            elif cost == best_cost:
-                best_worlds.add(values)
-        else:
-            if cost < best_cost - tol:
-                best_cost = cost
-                best_worlds = {values}
-            elif abs(cost - best_cost) <= tol:
-                best_worlds.add(values)
+        elif cost == best_cost:
+            best_worlds.add(values)
     return best_cost, best_worlds
 
 
@@ -79,9 +77,7 @@ class TestFactorizedSolver(unittest.TestCase):
         self.assertEqual(sol.component_count, 100)
         self.assertEqual(sol.total_optimal_count, 2**100)
         self.assertEqual(sol.min_cost, 0)
-        # 100 factors x 2 optimal assignments each = 200 stored local assignments
         self.assertEqual(sol.representation_size, 200)
-        # 100 factors x 4 local states explored each = 400 states total
         self.assertEqual(sol.total_states_explored, 400)
 
     def test_cross_factor_hard_constraint_merges_components(self):
@@ -120,7 +116,7 @@ class TestFactorizedSolver(unittest.TestCase):
         self.assertTrue(sol.complete)
         self.assertFalse(sol.unsatisfiable)
         self.assertEqual(sol.component_count, 99)
-        self.assertEqual(sol.min_cost, 0.0)
+        self.assertEqual(sol.min_cost, 0)
         self.assertEqual(sol.total_optimal_count, 3 * (2**98))
 
     def test_small_case_matches_exhaustive_enumeration(self):
@@ -221,7 +217,7 @@ class TestFactorizedSolver(unittest.TestCase):
         )
         sol = solve_factorized(problem)
         self.assertTrue(sol.complete)
-        self.assertEqual(sol.min_cost, 0.0)
+        self.assertEqual(sol.min_cost, 0)
         self.assertEqual(sol.total_optimal_count, 1)
 
     def test_undeclared_scope_dependency_blocked_by_projection(self):
@@ -244,7 +240,38 @@ class TestFactorizedSolver(unittest.TestCase):
         with self.assertRaises(ValueError):
             solve_factorized(valid, max_states_per_component=0)
         with self.assertRaises(ValueError):
+            solve_factorized(valid, max_states_per_component=2.5)  # type: ignore[arg-type]
+        with self.assertRaises(ValueError):
             solve_factorized(valid, tol=-1.0)
+        with self.assertRaises(ValueError):
+            solve_factorized(valid, tol=1.0)
+
+    def test_large_float_sum_no_overflow(self):
+        problem = FactorizedProblem(
+            variables={"x": (0,), "y": (0,)},
+            cost_terms=(
+                CostTerm("cx", ("x",), lambda a: 1e308),
+                CostTerm("cy", ("y",), lambda a: 1e308),
+            ),
+        )
+        sol = solve_factorized(problem)
+        self.assertTrue(sol.complete)
+        self.assertFalse(sol.unsatisfiable)
+        self.assertEqual(sol.min_cost, Fraction.from_float(1e308) * 2)
+        self.assertEqual(sol.total_optimal_count, 1)
+
+    def test_float_precision_loss_prevented_by_exact_fraction(self):
+        problem = FactorizedProblem(
+            variables={"x": (0,), "y": (0, 1)},
+            cost_terms=(
+                CostTerm("cx", ("x",), lambda a: 1e20),
+                CostTerm("cy", ("y",), lambda a: float(a["y"])),
+            ),
+        )
+        sol = solve_factorized(problem)
+        self.assertTrue(sol.complete)
+        self.assertEqual(sol.total_optimal_count, 1)
+        self.assertEqual(sol.min_cost, Fraction.from_float(1e20))
 
     def test_random_small_problems_full_world_set_equivalence(self):
         rng = random.Random(20261231)
@@ -287,7 +314,7 @@ class TestFactorizedSolver(unittest.TestCase):
                 cost_terms=tuple(cost_terms),
             )
             sol = solve_factorized(problem)
-            bf_cost, bf_worlds = brute_force_optimal(problem, tol=0.0)
+            bf_cost, bf_worlds = brute_force_optimal(problem)
 
             self.assertTrue(sol.complete)
             if bf_cost is None:

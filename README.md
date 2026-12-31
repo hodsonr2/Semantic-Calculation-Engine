@@ -27,6 +27,9 @@ and explicit three-valued logic. It provides:
   pruning. Optional projection finds known invariants across all selected zeros.
 - Scoped manuscript revision: preserve unchanged paragraphs, declared claims,
   protected expressions, and a separate voice contract.
+- Experimental two-world signed-relation synthesis: derive bounded contrast
+  witnesses, keep opposed source/target meanings separate, and propose explicitly
+  uncertain analogies. See [the synthesis workflow](docs/SYNTHESIS.md).
 
 A source anchor is not proof of semantic entailment; a preserved claim identifier
 is not proof of preserved meaning. The engine does not yet extract meaning from
@@ -49,6 +52,7 @@ python -m sce inspect fixtures/estate.json candidate.json
 python -m sce zeros fixtures/estate.json snapshot.json fixtures/estate-zero-request.json
 python experiments/zero_search.py
 python -m sce revise fixtures/manuscript.json fixtures/revision-transaction.json
+python -m sce.synthesis fixtures/synthesis.json
 ```
 
 For a non-programmer using an assistant with repository and Python access, request
@@ -97,6 +101,7 @@ when it predicts a measurable difference from those conventional alternatives.
 | `sce/legacy.py` | Lossless adapter and exact-label factorization for a prior relation record format |
 | `sce/revision.py` | Revision scope and declared content/voice constraints |
 | `sce/zeros.py` | Exact constraint search, nonlinear cost, invariant projection |
+| `sce/synthesis.py` | Signed two-world contrast, explicit transfers and reviewable analogy proposals |
 | `sce/__main__.py` | Command-line interface |
 | `tests/` | Independent oracle, regression tests, negative controls |
 | `fixtures/` | Synthetic scenarios and revision examples |

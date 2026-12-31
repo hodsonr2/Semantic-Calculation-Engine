@@ -1,0 +1,140 @@
+import copy
+import itertools
+import unittest
+from sce.synthesis import Relation, World, synthesize, verify_plan, render_contrasts, compile_request
+from sce.engine import digest
+
+def fixture(a=True, ta=True, b=False, tb=True):
+    # Synthetic: two protocols broadcast to all. One logs for fairness, one
+    # broadcasts regardless of fairness. A shared mechanism needn't determine motive.
+    source=World("protocol_A",(
+        Relation("a","uniform_delivery",("router_A","clients_A"),a,"synthetic source A"),
+        Relation("b","fairness_motive",("router_A",),b,"synthetic source B"),
+        Relation("c","nondepleting",("buffer_A",),True,"synthetic source C"),
+        Relation("d","retire_marker",("marker_A",),True,"synthetic source D")))
+    target=World("protocol_B",(
+        Relation("ta","uniform_delivery",("router_B","clients_B"),ta,"synthetic target A"),
+        Relation("tb","fairness_motive",("router_B",),tb,"synthetic target B")))
+    contract=dict(roles={"router_A":"router_B","clients_A":"clients_B","buffer_A":"buffer_B"},
+                  contrasts=[("a","b")],analogies=["c"],
+                  displacements={"d":"target has no marker"})
+    return source,target,contract
+
+class SynthesisTests(unittest.TestCase):
+    def test_every_ternary_assignment_against_independent_oracle(self):
+        # Independent truth-table oracle: find explicit counterexamples to each
+        # implication from the two finite witnesses, not an equality test on IDs.
+        count=0
+        for a,ta,b,tb in itertools.product([False,True,None],repeat=4):
+            s,t,k=fixture(a,ta,b,tb)
+            result=synthesize(s,t,**k)
+            false_examples=[i for i,(x,y) in enumerate([(a,b),(ta,tb)]) if x is True and y is False]
+            true_examples=[i for i,(x,y) in enumerate([(a,b),(ta,tb)]) if x is True and y is True]
+            expected=bool(false_examples and true_examples)
+            self.assertEqual(bool(result["derived"]),expected,(a,ta,b,tb))
+            if expected:
+                count+=1
+                d=result["derived"][0]
+                self.assertIn(d["refutes_condition_implies_property"]["world"],[s.id,t.id])
+                self.assertIs(d["refutes_condition_implies_property"]["property_value"],False)
+                self.assertIs(d["refutes_condition_implies_not_property"]["property_value"],True)
+                self.assertNotEqual(d["refutes_condition_implies_property"]["world"],d["refutes_condition_implies_not_property"]["world"])
+            self.assertEqual([o["source"]["id"] for o in result["outcomes"]],["a","b","c","d"])
+        self.assertEqual(count,2)
+
+    def test_order_status_provenance_and_nonmutation(self):
+        s,t,k=fixture(); initial=(digest(s.record()),digest(t.record()))
+        p=synthesize(s,t,**k)
+        self.assertEqual([r["outcome"] for r in p["outcomes"]],
+                         ["retained","witnessed_contrast","analogical_proposal","declared_displacement"])
+        self.assertEqual(p["status"],"candidate_requires_review")
+        self.assertEqual(p["outcomes"][2]["proposal"]["status"],"hypothesis")
+        self.assertIsNone(p["outcomes"][2]["proposal"]["target_truth"])
+        self.assertEqual(p["outcomes"][1]["source"]["value"],False)
+        self.assertEqual(p["outcomes"][1]["target"]["value"],True)
+        self.assertEqual(initial,(digest(s.record()),digest(t.record())))
+        self.assertEqual(len(render_contrasts(p)),1)
+        self.assertTrue(verify_plan(p,s,t,**k))
+
+    def test_json_request(self):
+        import json
+        s,t,k=fixture()
+        data=json.loads(json.dumps({"schema":1,"source":s.record(),"target":t.record(),"contract":k}))
+        self.assertEqual(compile_request(data),synthesize(s,t,**k))
+
+    def test_no_silent_equivalence(self):
+        s,t,k=fixture()
+        k["contrasts"]=[]
+        p=synthesize(s,t,**k)
+        self.assertEqual(p["outcomes"][1]["outcome"],"unresolved_conflict")
+        self.assertIn("b",p["unresolved"])
+        self.assertEqual(p["derived"],[])
+
+    def test_analogy_does_not_overwrite_contradiction(self):
+        s,t,k=fixture()
+        t=World(t.id,t.relations+(Relation("tc","nondepleting",("buffer_B",),False,"test"),))
+        p=synthesize(s,t,**k)
+        self.assertEqual(p["outcomes"][2]["outcome"],"unresolved_conflict")
+        self.assertNotIn("proposal",p["outcomes"][2])
+
+    def test_target_only_not_erased(self):
+        s,t,k=fixture()
+        t=World(t.id,t.relations+(Relation("extra","require_audit",("router_B",),True,"test"),))
+        p=synthesize(s,t,**k)
+        self.assertEqual([r["id"] for r in p["target_only"]],["extra"])
+
+    def test_unmapped_and_unknown_not_guessed(self):
+        s,t,k=fixture()
+        del k["roles"]["buffer_A"]
+        p=synthesize(s,t,**k)
+        self.assertEqual(p["outcomes"][2]["outcome"],"unmapped")
+        s,t,k=fixture(b=None)
+        p=synthesize(s,t,**k)
+        self.assertEqual(p["outcomes"][1]["outcome"],"source_unknown")
+        self.assertEqual(p["derived"],[])
+
+    def test_reject_alias_collision_and_conflicting_instructions(self):
+        s,t,k=fixture()
+        k["roles"]["clients_A"]="router_B"
+        with self.assertRaises(ValueError): synthesize(s,t,**k)
+        s,t,k=fixture(); k["analogies"].append("b")
+        with self.assertRaises(ValueError): synthesize(s,t,**k)
+        s,t,k=fixture(); k["displacements"]["a"]="hide anchor"
+        with self.assertRaises(ValueError): synthesize(s,t,**k)
+        s,t,k=fixture(); k["displacements"]["d"]=""
+        with self.assertRaises(ValueError): synthesize(s,t,**k)
+
+    def test_disconnected_contrast_and_displacement_cannot_hide_conflict(self):
+        s,t,k=fixture()
+        k["contrasts"]=[("a","c")]; k["analogies"]=[]
+        with self.assertRaises(ValueError): synthesize(s,t,**k)
+        s,t,k=fixture()
+        k["contrasts"]=[]; k["displacements"]["b"]="avoid the conflict"
+        p=synthesize(s,t,**k)
+        self.assertEqual(p["outcomes"][1]["outcome"],"unresolved_conflict")
+
+    def test_tampered_plan_negative_controls(self):
+        s,t,k=fixture(); p=synthesize(s,t,**k)
+        for mutation in ("erase_conflict","invert_proposal","delete_obligation","promote_hypothesis",
+                         "fake_witness","reorder","invent_target","erase_unresolved"):
+            q=copy.deepcopy(p)
+            if mutation=="erase_conflict": q["derived"]=[]
+            elif mutation=="invert_proposal": q["outcomes"][2]["proposal"]["value"]=False
+            elif mutation=="delete_obligation": del q["outcomes"][3]
+            elif mutation=="promote_hypothesis": q["outcomes"][2]["proposal"]["status"]="established"
+            elif mutation=="fake_witness": q["derived"][0]["witnesses"][0]["witness"]="unverified"
+            elif mutation=="reorder": q["outcomes"].reverse()
+            elif mutation=="invent_target": q["outcomes"][2]["proposal"]["target_truth"]=True
+            else: q["unresolved"]=["fake"]
+            with self.subTest(mutation=mutation):
+                with self.assertRaises(ValueError): verify_plan(q,s,t,**k)
+
+    def test_reject_stale_input_or_unapproved_displacement(self):
+        s,t,k=fixture(); plan=synthesize(s,t,**k)
+        s2,t2,k2=fixture(tb=False)
+        with self.assertRaises(ValueError): verify_plan(plan,s2,t2,**k2)
+        k["displacements"]={}
+        with self.assertRaises(ValueError): verify_plan(plan,s,t,**k)
+
+if __name__ == "__main__":
+    unittest.main()

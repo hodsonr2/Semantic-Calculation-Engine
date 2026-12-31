@@ -1,0 +1,94 @@
+{
+  "schema": 1,
+  "source": {
+    "id": "protocol_A",
+    "relations": [
+      {
+        "id": "a",
+        "predicate": "uniform_delivery",
+        "operands": [
+          "router_A",
+          "clients_A"
+        ],
+        "value": true,
+        "witness": "synthetic source A",
+        "status": "interpretation"
+      },
+      {
+        "id": "b",
+        "predicate": "fairness_motive",
+        "operands": [
+          "router_A"
+        ],
+        "value": false,
+        "witness": "synthetic source B",
+        "status": "interpretation"
+      },
+      {
+        "id": "c",
+        "predicate": "nondepleting",
+        "operands": [
+          "buffer_A"
+        ],
+        "value": true,
+        "witness": "synthetic source C",
+        "status": "interpretation"
+      },
+      {
+        "id": "d",
+        "predicate": "retire_marker",
+        "operands": [
+          "marker_A"
+        ],
+        "value": true,
+        "witness": "synthetic source D",
+        "status": "interpretation"
+      }
+    ]
+  },
+  "target": {
+    "id": "protocol_B",
+    "relations": [
+      {
+        "id": "ta",
+        "predicate": "uniform_delivery",
+        "operands": [
+          "router_B",
+          "clients_B"
+        ],
+        "value": true,
+        "witness": "synthetic target A",
+        "status": "interpretation"
+      },
+      {
+        "id": "tb",
+        "predicate": "fairness_motive",
+        "operands": [
+          "router_B"
+        ],
+        "value": true,
+        "witness": "synthetic target B",
+        "status": "interpretation"
+      }
+    ]
+  },
+  "contract": {
+    "roles": {
+      "router_A": "router_B",
+      "clients_A": "clients_B",
+      "buffer_A": "buffer_B"
+    },
+    "contrasts": [
+      [
+        "a",
+        "b"
+      ]
+    ],
+    "analogies": [
+      "c"
+    ],
+    "displacements": {
+      "d": "target has no marker"
+    }
+  }
+}

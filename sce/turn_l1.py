@@ -12,7 +12,7 @@ Implements:
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Dict, FrozenSet, Iterable, List, Optional, Tuple
+from typing import Dict, FrozenSet, Iterable, List, Optional
 
 TRUE = 1
 FALSE = 0
@@ -105,7 +105,7 @@ class TurnL1Evaluator:
         return ClaimResult(UNKNOWN, frozenset())
 
     def evaluate(self, events: Iterable[EvidenceEvent]) -> Dict[str, ClaimResult | str]:
-        """Compute A, B, E, U, D = A AND B, L = D OR E, R-new, and R-old."""
+        """Compute A, B, E, U, D = A AND B, L = A AND (B OR E), R-new, and R-old."""
         ev_list = list(events)
         a = self.resolve_atom("A", ev_list)
         b = self.resolve_atom("B", ev_list)
@@ -113,7 +113,7 @@ class TurnL1Evaluator:
         u = self.resolve_atom("U", ev_list)
 
         d = sk_and(a, b)
-        l = sk_or(d, e)
+        l = sk_and(a, sk_or(b, e))
 
         # Execution boundary: R-new requires explicit downstream authorization;
         # frozen R-old remains untouched at GRANTED{J0}.

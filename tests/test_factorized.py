@@ -1,6 +1,8 @@
 """Tests for the connected-component factorized optimal-family solver (Issue #1)."""
 
 from itertools import product
+import math
+import random
 import unittest
 
 from sce.factorized import (
@@ -13,22 +15,58 @@ from sce.factorized import (
 )
 
 
-def brute_force_optimal(problem: FactorizedProblem, tol: float = 1e-12):
+def brute_force_optimal(problem: FactorizedProblem, tol: float = 0.0):
+    global_constraints = [c for c in problem.constraints if len(c.scope) == 0]
+    global_terms = [t for t in problem.cost_terms if len(t.scope) == 0]
+    if any(not c.predicate({}) for c in global_constraints):
+        return None, 0
+    global_cost = sum(t.fn({}) for t in global_terms)
+
     names = tuple(sorted(problem.variables.keys()))
+    if not names:
+        return global_cost, 1
+
     domains = [problem.variables[n] for n in names]
+    local_constraints = [c for c in problem.constraints if len(c.scope) > 0]
+    local_terms = [t for t in problem.cost_terms if len(t.scope) > 0]
+
     best_cost = None
-    count = 0
+    best_worlds = set()
     for values in product(*domains):
         assign = dict(zip(names, values))
-        if not all(c.predicate(assign) for c in problem.constraints):
+        if not all(c.predicate({v: assign[v] for v in c.scope}) for c in local_constraints):
             continue
-        cost = sum(t.fn(assign) for t in problem.cost_terms)
-        if best_cost is None or cost < best_cost - tol:
+        cost = global_cost + sum(t.fn({v: assign[v] for v in t.scope}) for t in local_terms)
+        if best_cost is None:
             best_cost = cost
-            count = 1
-        elif abs(cost - best_cost) <= tol:
-            count += 1
-    return best_cost, count
+            best_worlds = {values}
+        elif tol == 0.0:
+            if cost < best_cost:
+                best_cost = cost
+                best_worlds = {values}
+            elif cost == best_cost:
+                best_worlds.add(values)
+        else:
+            if cost < best_cost - tol:
+                best_cost = cost
+                best_worlds = {values}
+            elif abs(cost - best_cost) <= tol:
+                best_worlds.add(values)
+    return best_cost, best_worlds
+
+
+def expand_product_worlds(sol, sorted_var_names):
+    """Expand factorized optimal sets into global tuples (small instances only)."""
+    index_by_var = {}
+    for f_idx, f in enumerate(sol.factors):
+        for v_idx, var in enumerate(f.variables):
+            index_by_var[var] = (f_idx, v_idx)
+
+    worlds = set()
+    for combo in product(*(f.optimal_assignments for f in sol.factors)):
+        world = tuple(combo[index_by_var[var][0]][index_by_var[var][1]] for var in sorted_var_names)
+        worlds.add(world)
+    return worlds
 
 
 class TestFactorizedSolver(unittest.TestCase):
@@ -62,7 +100,6 @@ class TestFactorizedSolver(unittest.TestCase):
 
         self.assertTrue(sol.complete)
         self.assertFalse(sol.unsatisfiable)
-        # Pair 0 and pair 1 merge into one component of 4 vars; 98 pairs remain separate.
         self.assertEqual(sol.component_count, 99)
         self.assertEqual(sol.total_optimal_count, 2**99)
 
@@ -84,7 +121,6 @@ class TestFactorizedSolver(unittest.TestCase):
         self.assertFalse(sol.unsatisfiable)
         self.assertEqual(sol.component_count, 99)
         self.assertEqual(sol.min_cost, 0.0)
-        # Merged factor has 3 optimal assignments {(0,0,0,0), (0,0,1,1), (1,1,0,0)}.
         self.assertEqual(sol.total_optimal_count, 3 * (2**98))
 
     def test_small_case_matches_exhaustive_enumeration(self):
@@ -99,12 +135,13 @@ class TestFactorizedSolver(unittest.TestCase):
         )
         problem = FactorizedProblem(variables=variables, constraints=constraints, cost_terms=cost_terms)
         sol = solve_factorized(problem)
-        bf_cost, bf_count = brute_force_optimal(problem)
+        bf_cost, bf_worlds = brute_force_optimal(problem)
 
         self.assertTrue(sol.complete)
         self.assertFalse(sol.unsatisfiable)
         self.assertEqual(sol.min_cost, bf_cost)
-        self.assertEqual(sol.total_optimal_count, bf_count)
+        self.assertEqual(sol.total_optimal_count, len(bf_worlds))
+        self.assertEqual(expand_product_worlds(sol, sorted(variables.keys())), bf_worlds)
 
     def test_unsatisfiable_factor(self):
         problem = FactorizedProblem(
@@ -131,13 +168,136 @@ class TestFactorizedSolver(unittest.TestCase):
             variables=problem.variables,
             constraints=problem.constraints + (coupling,),
         )
-        # Merged component has 2^4 = 16 states; cap at 8 to force incomplete flag.
         sol = solve_factorized(coupled, max_states_per_component=8)
 
         self.assertFalse(sol.complete)
         self.assertFalse(sol.unsatisfiable)
         self.assertIsNone(sol.total_optimal_count)
         self.assertEqual(sol.component_count, 1)
+
+    # --- Regression tests for ChatGPT PR #4 review counterexamples ---
+
+    def test_empty_scope_constant_cost_counted_once(self):
+        problem = FactorizedProblem(
+            variables={"x": (0, 1), "y": (0, 1)},
+            cost_terms=(CostTerm("k", (), lambda a: 7),),
+        )
+        sol = solve_factorized(problem)
+        self.assertTrue(sol.complete)
+        self.assertFalse(sol.unsatisfiable)
+        self.assertEqual(sol.min_cost, 7)
+        self.assertEqual(sol.total_optimal_count, 4)
+
+    def test_empty_variables_global_false_constraint_unsat(self):
+        problem = FactorizedProblem(
+            variables={},
+            constraints=(Constraint("false", (), lambda a: False),),
+        )
+        sol = solve_factorized(problem)
+        self.assertTrue(sol.unsatisfiable)
+        self.assertEqual(sol.total_optimal_count, 0)
+        self.assertIsNone(sol.min_cost)
+
+    def test_unknown_scope_variable_raises(self):
+        problem = FactorizedProblem(
+            variables={"x": (0, 1)},
+            constraints=(Constraint("missing", ("z",), lambda a: a["z"] == 1),),
+        )
+        with self.assertRaises(ValueError):
+            solve_factorized(problem)
+
+    def test_duplicate_domain_values_raise(self):
+        problem = FactorizedProblem(variables={"x": (0, 0, 1)})
+        with self.assertRaises(ValueError):
+            solve_factorized(problem)
+
+    def test_exact_tie_semantics_rejects_false_local_tie_composition(self):
+        problem = FactorizedProblem(
+            variables={"x": (0, 1), "y": (0, 1)},
+            cost_terms=(
+                CostTerm("cx", ("x",), lambda a: 0.75e-12 * a["x"]),
+                CostTerm("cy", ("y",), lambda a: 0.75e-12 * a["y"]),
+            ),
+        )
+        sol = solve_factorized(problem)
+        self.assertTrue(sol.complete)
+        self.assertEqual(sol.min_cost, 0.0)
+        self.assertEqual(sol.total_optimal_count, 1)
+
+    def test_undeclared_scope_dependency_blocked_by_projection(self):
+        problem = FactorizedProblem(
+            variables={"x": (0, 1), "y": (0, 1)},
+            constraints=(Constraint("sneaky", ("x",), lambda a: a["y"] == 1),),
+        )
+        with self.assertRaises(KeyError):
+            solve_factorized(problem)
+
+    def test_nonfinite_cost_and_invalid_caps_raise(self):
+        nan_problem = FactorizedProblem(
+            variables={"x": (0, 1)},
+            cost_terms=(CostTerm("bad", ("x",), lambda a: math.nan),),
+        )
+        with self.assertRaises(ValueError):
+            solve_factorized(nan_problem)
+
+        valid = make_binary_equality_pairs(1)
+        with self.assertRaises(ValueError):
+            solve_factorized(valid, max_states_per_component=0)
+        with self.assertRaises(ValueError):
+            solve_factorized(valid, tol=-1.0)
+
+    def test_random_small_problems_full_world_set_equivalence(self):
+        rng = random.Random(20261231)
+        for _ in range(50):
+            n_vars = rng.randint(2, 5)
+            names = [f"v{i}" for i in range(n_vars)]
+            variables = {n: tuple(range(rng.randint(2, 3))) for n in names}
+
+            constraints = []
+            for c_idx in range(rng.randint(0, 3)):
+                scope = tuple(sorted(rng.sample(names, rng.randint(0, min(2, n_vars)))))
+                allowed = {
+                    vals for vals in product(*(variables[v] for v in scope)) if rng.random() > 0.3
+                }
+                constraints.append(
+                    Constraint(
+                        name=f"c{c_idx}",
+                        scope=scope,
+                        predicate=lambda a, s=scope, al=allowed: tuple(a[v] for v in s) in al,
+                    )
+                )
+
+            cost_terms = []
+            for t_idx in range(rng.randint(0, 3)):
+                scope = tuple(sorted(rng.sample(names, rng.randint(0, min(2, n_vars)))))
+                table = {
+                    vals: rng.randint(-3, 3) for vals in product(*(variables[v] for v in scope))
+                }
+                cost_terms.append(
+                    CostTerm(
+                        name=f"t{t_idx}",
+                        scope=scope,
+                        fn=lambda a, s=scope, tb=table: tb[tuple(a[v] for v in s)],
+                    )
+                )
+
+            problem = FactorizedProblem(
+                variables=variables,
+                constraints=tuple(constraints),
+                cost_terms=tuple(cost_terms),
+            )
+            sol = solve_factorized(problem)
+            bf_cost, bf_worlds = brute_force_optimal(problem, tol=0.0)
+
+            self.assertTrue(sol.complete)
+            if bf_cost is None:
+                self.assertTrue(sol.unsatisfiable)
+                self.assertEqual(sol.total_optimal_count, 0)
+            else:
+                self.assertFalse(sol.unsatisfiable)
+                self.assertEqual(sol.min_cost, bf_cost)
+                self.assertEqual(sol.total_optimal_count, len(bf_worlds))
+                self.assertEqual(expand_product_worlds(sol, sorted(names)), bf_worlds)
 
 
 if __name__ == "__main__":

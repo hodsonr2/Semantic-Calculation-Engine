@@ -13,7 +13,7 @@ coordination, and controlled changes of literary voice.
 
 ## What works today
 
-The initial public release, v0.1.0, uses conventional acyclic dependency graphs
+The public engine (current version 0.1.1) uses conventional acyclic dependency graphs
 and explicit three-valued logic. It provides:
 
 - Declared propositions, dependencies, epistemic classifications and provenance.
@@ -65,7 +65,14 @@ higher elapsed time because other global operations dominated. Factored
 relationship storage did not automatically improve total size. Retain such
 negative results and improve the software rather than renaming the mechanism.
 The public test suite and benchmark are independently reproducible with
-synthetic data only.
+synthetic data only. Version 0.1.1 caches immutable graph plans and digests,
+with a measured localized-update speedup against the initial version. Dense
+updates remain faster with complete evaluation. See the exact comparison in
+reports/benchmark-0.1.1.json and the preregistered prediction.
+
+See [writing workflow](docs/WRITING_WORKFLOW.md) for how an assistant should use
+the engine during substantial writing and revision, even when its user does not
+program.
 
 The research hypothesis is that executable semantic relationships can support more
 reliable transformations than a text-only workflow. Ordinary graph algorithms,

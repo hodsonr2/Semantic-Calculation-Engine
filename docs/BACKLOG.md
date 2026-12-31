@@ -2,10 +2,7 @@
 
 ## Active increment
 
-- The initial selective propagation benchmark evaluated 2 of 400 rules yet took
-  longer overall. Cache topology and immutable program hashes, isolate copying
-  and diff costs, compare across graph sizes and locality/density. Count all
-  computation and preserve result equivalence to full recomputation.
+- Completed initial topology/digest/index caching and direct change trace (v0.1.1); the preregistered warm localized performance target was met at 400/4,000 rules. Dense updates still favor complete evaluation. Next: measure memory overhead, cold serialization/loading and adaptive selection of full versus incremental evaluation; do not assume a fixed threshold generalizes.
 - Test exact-label factorization against flat JSON and conventional compression,
   accounting for dictionary and metadata overhead. Compression ratio alone
   does not establish semantic fidelity.

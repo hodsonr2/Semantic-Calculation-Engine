@@ -1,0 +1,151 @@
+{
+  "version": "0.1.1",
+  "prior_commit": "b65c05128d3693b411e16f100a2eff7412410a68",
+  "python": "3.12.16",
+  "repetitions": 15,
+  "cases": [
+    {
+      "branches": 100,
+      "dense": false,
+      "rules": 400,
+      "evaluated_incremental": 2,
+      "changed_nodes": 2,
+      "identical_state_trace_and_reference": true,
+      "prior_prepare_ms": 7.344,
+      "new_prepare_ms": 6.229,
+      "timing": {
+        "prior_incremental": {
+          "median_ms": 6.3327,
+          "min_ms": 4.1883,
+          "max_ms": 8.7664
+        },
+        "new_incremental": {
+          "median_ms": 0.271,
+          "min_ms": 0.2221,
+          "max_ms": 3.2058
+        },
+        "prior_full": {
+          "median_ms": 2.5415,
+          "min_ms": 1.7335,
+          "max_ms": 5.5068
+        },
+        "new_full": {
+          "median_ms": 0.7056,
+          "min_ms": 0.3374,
+          "max_ms": 2.2102
+        }
+      },
+      "incremental_speedup": 23.371,
+      "new_incremental_below_new_full": true
+    },
+    {
+      "branches": 100,
+      "dense": true,
+      "rules": 400,
+      "evaluated_incremental": 400,
+      "changed_nodes": 401,
+      "identical_state_trace_and_reference": true,
+      "prior_prepare_ms": 6.071,
+      "new_prepare_ms": 1.907,
+      "timing": {
+        "prior_incremental": {
+          "median_ms": 5.0297,
+          "min_ms": 3.5033,
+          "max_ms": 8.5275
+        },
+        "new_incremental": {
+          "median_ms": 0.5568,
+          "min_ms": 0.4985,
+          "max_ms": 0.9153
+        },
+        "prior_full": {
+          "median_ms": 1.9174,
+          "min_ms": 1.1663,
+          "max_ms": 2.9896
+        },
+        "new_full": {
+          "median_ms": 0.3798,
+          "min_ms": 0.2147,
+          "max_ms": 0.9405
+        }
+      },
+      "incremental_speedup": 9.033,
+      "new_incremental_below_new_full": false
+    },
+    {
+      "branches": 1000,
+      "dense": false,
+      "rules": 4000,
+      "evaluated_incremental": 2,
+      "changed_nodes": 2,
+      "identical_state_trace_and_reference": true,
+      "prior_prepare_ms": 248.238,
+      "new_prepare_ms": 60.018,
+      "timing": {
+        "prior_incremental": {
+          "median_ms": 77.7385,
+          "min_ms": 72.5647,
+          "max_ms": 90.7253
+        },
+        "new_incremental": {
+          "median_ms": 4.4785,
+          "min_ms": 3.367,
+          "max_ms": 5.5541
+        },
+        "prior_full": {
+          "median_ms": 31.6719,
+          "min_ms": 27.1301,
+          "max_ms": 44.6735
+        },
+        "new_full": {
+          "median_ms": 6.7875,
+          "min_ms": 4.2296,
+          "max_ms": 10.2433
+        }
+      },
+      "incremental_speedup": 17.358,
+      "new_incremental_below_new_full": true
+    },
+    {
+      "branches": 1000,
+      "dense": true,
+      "rules": 4000,
+      "evaluated_incremental": 4000,
+      "changed_nodes": 4001,
+      "identical_state_trace_and_reference": true,
+      "prior_prepare_ms": 118.94,
+      "new_prepare_ms": 28.865,
+      "timing": {
+        "prior_incremental": {
+          "median_ms": 52.3,
+          "min_ms": 48.0218,
+          "max_ms": 61.5908
+        },
+        "new_incremental": {
+          "median_ms": 10.098,
+          "min_ms": 6.8027,
+          "max_ms": 18.3099
+        },
+        "prior_full": {
+          "median_ms": 20.7417,
+          "min_ms": 16.7363,
+          "max_ms": 29.7367
+        },
+        "new_full": {
+          "median_ms": 3.5988,
+          "min_ms": 2.7574,
+          "max_ms": 6.0742
+        }
+      },
+      "incremental_speedup": 5.179,
+      "new_incremental_below_new_full": false
+    }
+  ],
+  "local_prediction_met": true,
+  "limits": [
+    "Warm in-process reuse; not a cold end-to-end pipeline or real manuscript benchmark.",
+    "Timing includes new snapshot digest but excludes output rendering and initial model parsing; graph and base preparation measured separately once.",
+    "Cache increases persistent memory; memory usage not measured.",
+    "Conventional caching only; no LLM, semantic fidelity or voice result."
+  ]
+}

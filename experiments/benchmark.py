@@ -6,6 +6,7 @@ import sys
 import time
 import statistics
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+from sce import __version__
 from sce.engine import Program, Fact, Rule, evaluate, intervene, canonical, State
 from sce.legacy import factorize, expand
 
@@ -30,7 +31,7 @@ def main():
     rows=[{"id":f"r{i}", "left":f"entity{i%13}", "right":f"entity{(i+1)%13}", "operator":"related", "status":"hypothesis", "source":"synthetic scenario"} for i in range(65)]
     factored=factorize(rows)
     assert expand(factored)==rows
-    return {"version":"0.1.0","experiment":"disjoint-branches-v1","python":sys.version.split()[0],
+    return {"version":__version__,"experiment":"disjoint-branches-v1","python":sys.version.split()[0],
         "input_count":len(p.facts),"rule_count":len(p.rules),
         "full_rule_evaluations":oracle_count,"incremental_rule_evaluations":len(trace["evaluated_rules"]),
         "changed_node_count":len(trace["changed"]),"unchanged_node_count":len(after.values)-len(trace["changed"]),

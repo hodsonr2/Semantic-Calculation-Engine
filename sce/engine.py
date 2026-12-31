@@ -5,6 +5,7 @@ Source labels and epistemic classifications are metadata; rules never upgrade th
 """
 from __future__ import annotations
 from dataclasses import dataclass
+from functools import cached_property
 from types import MappingProxyType
 from collections import defaultdict
 from heapq import heappop, heappush
@@ -44,6 +45,9 @@ class Rule:
     args: tuple[str, ...]
     label: str
 
+    def __post_init__(self):
+        object.__setattr__(self, "args", tuple(self.args))
+
 @dataclass(frozen=True)
 class Program:
     project: str
@@ -51,17 +55,20 @@ class Program:
     rules: tuple[Rule, ...]
 
     def __post_init__(self):
+        object.__setattr__(self, "facts", tuple(self.facts))
+        object.__setattr__(self, "rules", tuple(self.rules))
         require(isinstance(self.project, str) and bool(self.project.strip()), "missing project")
         ids = [x.id for x in self.facts + self.rules]
         require(all(isinstance(i, str) and bool(i.strip()) for i in ids), "invalid id")
-        require(len(ids) == len(set(ids)), "duplicate id")
+        id_set = set(ids)
+        require(len(ids) == len(id_set), "duplicate id")
         for f in self.facts:
             require(valid_value(f.value), "invalid three-valued input")
             require(f.status in STATUS, "invalid epistemic status")
             require(isinstance(f.source, str) and bool(f.source.strip()), "fact requires source or explicit scenario")
         for r in self.rules:
             require(r.op in OPS, "unknown operator")
-            require(all(a in ids for a in r.args), "unresolved dependency")
+            require(all(a in id_set for a in r.args), "unresolved dependency")
             require(len(r.args) == len(set(r.args)), "duplicate dependency")
             require(len(r.args) == 1 if r.op in {"copy", "not"} else len(r.args) >= 2, "wrong operator arity")
         require(all(isinstance(n.label, str) and bool(n.label.strip()) for n in self.facts + self.rules), "missing proposition label")
@@ -75,10 +82,11 @@ class Program:
 
     def to_dict(self):
         return {"schema": 1, "project": self.project,
-                "facts": [vars(f) for f in self.facts],
+                "facts": [dict(vars(f)) for f in self.facts],
                 "rules": [{**vars(r), "args": list(r.args)} for r in self.rules]}
 
-    def topology(self):
+    @cached_property
+    def _topology(self):
         ids = [x.id for x in self.facts + self.rules]
         children = defaultdict(list)
         degree = dict.fromkeys(ids, 0)
@@ -96,9 +104,29 @@ class Program:
                 if degree[child] == 0:
                     heappush(queue, child)
         require(len(order) == len(ids), "cyclic dependency; no cycle semantics defined")
-        return tuple(order), {i: tuple(sorted(children[i])) for i in ids}
+        return tuple(order), MappingProxyType({i: tuple(sorted(children[i])) for i in ids})
 
-    @property
+    def topology(self):
+        """Read-only, cached plan; immutable model makes reuse safe."""
+        return self._topology
+
+    @cached_property
+    def rule_index(self):
+        return MappingProxyType({r.id: r for r in self.rules})
+
+    @cached_property
+    def fact_ids(self):
+        return frozenset(f.id for f in self.facts)
+
+    @cached_property
+    def node_ids(self):
+        return self.fact_ids | frozenset(self.rule_index)
+
+    @cached_property
+    def ranks(self):
+        return MappingProxyType({i: k for k,i in enumerate(self.topology()[0])})
+
+    @cached_property
     def sha256(self):
         return digest(self.to_dict())
 
@@ -122,7 +150,8 @@ class State:
 
     def __post_init__(self):
         object.__setattr__(self, "values", MappingProxyType(dict(self.values)))
-        require(set(self.values) == {x.id for x in self.program.facts + self.program.rules}, "incomplete state")
+        object.__setattr__(self, "interventions", tuple(self.interventions))
+        require(self.values.keys() == self.program.node_ids, "incomplete state")
         require(all(valid_value(v) for v in self.values.values()), "invalid state value")
         require(self.kind in {"base", "counterfactual"}, "invalid state kind")
         require(self.kind == "counterfactual" or not self.interventions, "base cannot contain interventions")
@@ -135,7 +164,7 @@ class State:
         return {"program_sha256": self.program.sha256, "kind": self.kind,
                 "interventions": list(self.interventions), "values": dict(self.values)}
 
-    @property
+    @cached_property
     def sha256(self):
         return digest(self.to_dict())
 
@@ -154,7 +183,7 @@ def evaluate(program: Program, inputs=None, *, kind="base", interventions=()):
         require(set(inputs) == set(values), "input inventory mismatch")
         require(all(valid_value(v) for v in inputs.values()), "invalid input")
         values.update(inputs)
-    rules = {r.id: r for r in program.rules}
+    rules = program.rule_index
     order, _ = program.topology()
     count = 0
     for i in order:
@@ -179,7 +208,7 @@ def intervene(state: State, transaction: dict):
     txid = transaction["id"]
     require(isinstance(txid, str) and bool(txid.strip()), "missing transaction ID")
     require(txid not in state.interventions, "duplicate intervention ID")
-    facts = {f.id for f in state.program.facts}
+    facts = state.program.fact_ids
     changes = transaction["changes"]
     require(isinstance(changes, list) and bool(changes), "empty intervention")
     seen = set()
@@ -191,11 +220,13 @@ def intervene(state: State, transaction: dict):
         require(c["old"] is not c["new"], "no-op input edit")
         seen.add(i)
     values = dict(state.values)
+    changed = {}
     for c in changes:
         values[c["id"]] = c["new"]
-    rules = {r.id:r for r in state.program.rules}
-    order, children = state.program.topology()
-    rank = {i: k for k,i in enumerate(order)}
+        changed[c["id"]] = {"before":c["old"], "after":c["new"]}
+    rules = state.program.rule_index
+    _, children = state.program.topology()
+    rank = state.program.ranks
     pending = set()
     queue = []
     def schedule(i):
@@ -213,10 +244,11 @@ def intervene(state: State, transaction: dict):
         new = logic(r.op, [values[a] for a in r.args])
         visited.append(i)
         if new is not values[i]:
+            changed[i] = {"before":values[i], "after":new}
             values[i] = new
             schedule(i)
     result = State(state.program, values, "counterfactual", state.interventions + (txid,))
-    return result, {"evaluated_rules": visited, "changed": compare(state, result)}
+    return result, {"evaluated_rules": visited, "changed": {i:changed[i] for i in sorted(changed)}}
 
 def alternatives(branches):
     """Compare separate scenarios; never select one without evidence."""

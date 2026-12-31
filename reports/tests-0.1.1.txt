@@ -1,0 +1,22 @@
+test_cached_program_does_not_leak_mutable_serialization (test_cached_plan.CachedPlanTests.test_cached_program_does_not_leak_mutable_serialization) ... ok
+test_incremental_trace_equals_complete_diff (test_cached_plan.CachedPlanTests.test_incremental_trace_equals_complete_diff) ... ok
+test_alternatives_preserve_disagreement (test_engine.EngineTests.test_alternatives_preserve_disagreement) ... ok
+test_cross_project_snapshot_rejected (test_engine.EngineTests.test_cross_project_snapshot_rejected) ... ok
+test_exhaustive_independent_oracle_and_local_edits (test_engine.EngineTests.test_exhaustive_independent_oracle_and_local_edits) ... ok
+test_local_change_stops_at_unchanged_output (test_engine.EngineTests.test_local_change_stops_at_unchanged_output) ... ok
+test_missing_information_remains_unknown (test_engine.EngineTests.test_missing_information_remains_unknown) ... ok
+test_multi_input_and_order_independent (test_engine.EngineTests.test_multi_input_and_order_independent) ... ok
+test_program_validation (test_engine.EngineTests.test_program_validation) ... ok
+test_reject_invalid_edits_without_mutation (test_engine.EngineTests.test_reject_invalid_edits_without_mutation) ... ok
+test_snapshot_roundtrip_and_tampering (test_engine.EngineTests.test_snapshot_roundtrip_and_tampering) ... ok
+test_reject_changed_source_and_graph (test_legacy.LegacyTests.test_reject_changed_source_and_graph) ... ok
+test_reject_invalid_dictionary_reference (test_legacy.LegacyTests.test_reject_invalid_dictionary_reference) ... ok
+test_synthetic_lossless_adapter (test_legacy.LegacyTests.test_synthetic_lossless_adapter) ... ok
+test_drift_and_mode_switch_blocked (test_revision.RevisionTests.test_drift_and_mode_switch_blocked) ... ok
+test_limits_same_phrase_different_meaning_passes (test_revision.RevisionTests.test_limits_same_phrase_different_meaning_passes) ... ok
+test_scope_and_voice_contract (test_revision.RevisionTests.test_scope_and_voice_contract) ... ok
+
+----------------------------------------------------------------------
+Ran 17 tests in 0.055s
+
+OK

@@ -5,9 +5,10 @@ semantic independence. The generic factorized solver's component discovery is
 shared; its binary predicate optimization cannot classify UNKNOWN leaves, so
 this adapter explicitly enumerates ternary outcomes per component.
 """
+from collections import ChainMap
 from itertools import product, islice
 from math import prod
-from .engine import State, evaluate, intervene, require, digest
+from .engine import State, evaluate, intervene, require, digest, logic
 from .factorized import Constraint, CostTerm, FactorizedProblem, discover_components
 from .zeros import _prepare_zero_request, _bit
 
@@ -25,12 +26,44 @@ def editable_support(program, editable):
     return support
 
 
-def search_factorized_zeros(state: State, request: dict, *, max_states_per_component=100_000):
+def _local_rule_plan(program, support, group, targets):
+    """Demanded editable-dependent rule ancestors, in topological order.
+
+    Fixed ancestors are already validated in state.values. Unrequested
+    descendants (including cross-factor expressions) need not be evaluated.
+    """
+    rules = program.rule_index
+    needed = set()
+    pending = list(targets)
+    while pending:
+        i = pending.pop()
+        require(support[i] <= group, "local evaluation scope mismatch")
+        if not support[i] or i not in rules or i in needed:
+            continue
+        needed.add(i)
+        pending.extend(rules[i].args)
+    return tuple(rules[i] for i in sorted(needed, key=program.ranks.__getitem__))
+
+
+def _local_values(base_values, assignment, plan):
+    # Never reuse the mutable overlay between rows. Base values are read-only.
+    # This is a partial view, NOT a complete consistent State or transaction.
+    values = ChainMap(dict(assignment), base_values)
+    for r in plan:
+        values[r.id] = logic(r.op, [values[a] for a in r.args])
+    return values
+
+
+def search_factorized_zeros(state: State, request: dict, *, max_states_per_component=100_000,
+                            evaluation="scoped"):
     """Return exact local selected rows + counts; distinct from pruned search API.
 
     Reject explicit max_evaluations and projections spanning components rather
     than translate mismatched budgets or invent joint correlations. No global
     proof or partial family is returned if a component exceeds its own cap.
+    The default scoped local evaluator computes only demanded editable
+    ancestors; evaluation="full" retains the previous reference path. Both
+    paths fully validate materialized examples.
     """
     allowed = {"expected_state_sha256", "domains", "constraints", "project",
                "objective", "weights", "interactions", "max_solutions"}
@@ -38,6 +71,7 @@ def search_factorized_zeros(state: State, request: dict, *, max_states_per_compo
             "unsupported factorized request field (including max_evaluations)")
     require(type(max_states_per_component) is int and max_states_per_component > 0,
             "invalid component budget")
+    require(evaluation in ("scoped", "full"), "invalid local evaluation mode")
     domains, constraints, projected, objective, weights, terms, _, cap, baseline = _prepare_zero_request(state, request)
     support = editable_support(state.program, domains)
 
@@ -87,15 +121,21 @@ def search_factorized_zeros(state: State, request: dict, *, max_states_per_compo
         req = {i: v for i, v in constraints.items() if support[i] and support[i] <= group}
         local_project = [i for i in projected if support[i] and support[i] <= group]
         local_terms = [(ids, coef) for ids, coef in terms if set(ids) <= group]
+        plan = _local_rule_plan(state.program, support, group, [*req, *local_project]) if evaluation == "scoped" else None
         known = unresolved = 0
         rows = []
         best = None
         for vals in product(*(domains[i] for i in c)):
             a = dict(zip(c, vals))
-            partial = evaluate_assignment(a)
+            if plan is None:
+                values = evaluate_assignment(a).values
+                rule_count = len(state.program.rules)
+            else:
+                values = _local_values(state.values, a, plan)
+                rule_count = len(plan)
             counts["local_assignments_evaluated"] += 1
-            counts["local_rule_evaluations"] += len(state.program.rules)
-            outcome = classification(partial.values, req)
+            counts["local_rule_evaluations"] += rule_count
+            outcome = classification(values, req)
             if outcome is False:
                 continue
             if outcome is None:
@@ -114,7 +154,7 @@ def search_factorized_zeros(state: State, request: dict, *, max_states_per_compo
             if objective == "all" or score == best:
                 rows.append(list(vals))
                 for i in local_project:
-                    options[i].add(partial.values[i])
+                    options[i].add(values[i])
         z *= known
         admissible *= known + unresolved
         local_minima.append(best)

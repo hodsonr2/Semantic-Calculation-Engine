@@ -80,3 +80,57 @@ test with 2^100 solutions would distinguish a true factorized representation fro
 global enumeration. Verify small coupled and uncoupled cases against the exact
 solver and conventional SAT/constraint/decision-diagram alternatives. Preserve
 correlations and source evidence across the collapse.
+
+## Declarative factorized adapter (bounded, exact)
+
+`sce.zeros_factorized.search_factorized_zeros(state, request, max_states_per_component=100_000)`
+uses the same validated declarative domain, hard-constraint, integer-score and
+snapshot contract, but a **different budget and result contract**. Transitive
+editable ancestors of hard constraints and declared nonlinear score terms are
+hyperedges; independently editable variables remain separate. This is
+conservative structural decomposition, not a claim of maximally decomposing
+all equivalent Boolean formulas. Projection does not induce a hard edge.
+Projections contained in one factor (or fixed constants) are supported; a
+cross-factor projection is rejected explicitly, not inferred from marginals.
+
+Each component enumerates its complete local domain, retaining known-satisfied
+assignments and counting unresolved assignments (no definite violation).
+A scope-empty constraint is a constant gate evaluated against the consistent
+base state. If local counts are `z_i` verified, `u_i` unresolved, then
+
+```
+Z = product(z_i)
+U = product(z_i + u_i) - Z
+```
+
+Include the gate as a zero-variable factor, (1,0) for true, (0,1) for unknown,
+(0,0) for a definite violation. Thus no verified zeros is not necessarily
+infeasibility. Factors retain **all** selected local rows; global selected
+family is their Cartesian product only if `verified_product_valid` is true.
+For minimum cost, local exact integer minima sum and local ties multiply; for
+all, every verified row stays. `verified_count` and `unresolved_count` count
+complete leaves, NOT the pruned baseline's visited-leaf counters.
+`max_solutions` caps materialized global examples only, not factor rows.
+Sampled examples use the same revision-bound transaction and candidate hash
+as the original solver; the factor rows preserve joint assignments within
+each factor. Single-node projections are still marginals.
+
+An oversized component yields `incomplete_search` and no global claims or
+partial family. This bound is per-component domain size, not global evaluation
+budget; explicit `max_evaluations` and other unsupported input keys fail closed.
+The existing `zeros` API remains unchanged. The adapter fully evaluates the
+small graph per local row, and its `local_rule_evaluations` metric excludes
+setup, scope discovery, example validation and transaction overhead. It is
+not an incremental scoped evaluator. Storage may grow with the largest local
+factor; no universal speedup claimed. The result is a product representation,
+not evidence that the input semantic constraints are true or complete.
+
+CLI example using the existing synthetic fixture, explicitly replacing its
+pruned evaluation budget with the component bound:
+
+```sh
+python -m sce evaluate fixtures/estate.json > /tmp/sce-estate-snapshot.json
+python -c 'import json; d=json.load(open("fixtures/estate-zero-request.json")); d.pop("max_evaluations"); print(json.dumps(d))' > /tmp/sce-factor-request.json
+python -m sce zeros-factorized fixtures/estate.json /tmp/sce-estate-snapshot.json /tmp/sce-factor-request.json --max-states-per-component 100
+python -m unittest discover -s tests -v
+```

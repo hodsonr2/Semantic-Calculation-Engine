@@ -28,14 +28,8 @@ def _score_bounds(bits, weights, terms):
             hi += coefficient * lower_product
     return lo, hi
 
-def search_zeros(state: State, request: dict):
-    """Search explicitly permitted scenarios; return transactions, not source edits.
-
-    'minimum_cost' retains all globally minimal verified zeros up to the result
-    storage cap; 'all' counts all verified zeros. A finite evaluation budget
-    bounds search; result status and proof flags distinguish incomplete work.
-    Pruned counts count partial subtrees, not all skipped assignments.
-    """
+def _prepare_zero_request(state: State, request: dict):
+    """Shared validation and baseline consistency check for zero solvers."""
     require(request.get("expected_state_sha256") == state.sha256, "stale or wrong state")
     domains_raw = request.get("domains")
     require(isinstance(domains_raw, dict), "domains must be an object")
@@ -84,6 +78,17 @@ def search_zeros(state: State, request: dict):
     baseline = {f.id:state.values[f.id] for f in state.program.facts}
     full,_ = evaluate(state.program,baseline,kind=state.kind,interventions=state.interventions)
     require(full.values==state.values, "inconsistent base snapshot")
+    return domains, constraints, projected, objective, weights, terms, budget, cap, baseline
+
+def search_zeros(state: State, request: dict):
+    """Search explicitly permitted scenarios; return transactions, not source edits.
+
+    'minimum_cost' retains all globally minimal verified zeros up to the result
+    storage cap; 'all' counts all verified zeros. A finite evaluation budget
+    bounds search; result status and proof flags distinguish incomplete work.
+    Pruned counts count partial subtrees, not all skipped assignments.
+    """
+    domains, constraints, projected, objective, weights, terms, budget, cap, baseline = _prepare_zero_request(state, request)
     ids = sorted(domains)
     potential = {i:(min(_bit(v,baseline[i]) for v in domains[i]),
                     max(_bit(v,baseline[i]) for v in domains[i])) for i in ids}

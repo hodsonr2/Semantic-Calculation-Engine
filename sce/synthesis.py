@@ -138,9 +138,7 @@ def synthesize(source: World, target: World, *, roles: Mapping[str, str],
                 "status": "derived_in_declared_worlds_only"
             })
     successful_pairs = {(c["source_condition_id"], c["source_property_id"]) for c in derived}
-    resolved = {p[1] for p in successful_pairs}
     failed_requests = [list(p) for p in contrasts if p not in successful_pairs]
-    failed_properties = {p[1] for p in failed_requests}
     outcomes = []
     matched = set()
     for s in source.relations:
@@ -148,6 +146,14 @@ def synthesize(source: World, target: World, *, roles: Mapping[str, str],
         if t is not None:
             matched.add(t.id)
         row = {"source": _ref(source,s), "target": _ref(target,t) if t is not None else None}
+        # Separate semantic alignment from the success of a requested operation.
+        # Neither a failed contrast nor an editorial choice changes source truth.
+        row["semantic_relation"] = (
+            "unmapped" if key is None else
+            "source_unknown" if s.value is None else
+            "target_unknown" if t is None or t.value is None else
+            "retained" if s.value is t.value else "opposed"
+        )
         if s.id in displacements:
             row["outcome"] = ("unresolved_conflict" if t is not None and t.value is not None
                               and s.value is not None and s.value is not t.value
@@ -162,14 +168,7 @@ def synthesize(source: World, target: World, *, roles: Mapping[str, str],
         elif s.value is None:
             row["outcome"] = "source_unknown"
         elif t is not None and t.value is not None:
-            if s.value is t.value:
-                row["outcome"] = "retained"
-            else:
-                if s.id in resolved:
-                    row["outcome"] = ("partially_witnessed_contrast" if s.id in failed_properties
-                                      else "witnessed_contrast")
-                else:
-                    row["outcome"] = "unresolved_conflict"
+            row["outcome"] = "retained" if s.value is t.value else "unresolved_conflict"
             # Do not overwrite the original target assertion.
         elif s.id in analogies:
             row["outcome"] = "analogical_proposal"
@@ -180,6 +179,10 @@ def synthesize(source: World, target: World, *, roles: Mapping[str, str],
             row["outcome"] = "target_unknown"
         requested = [p for p in contrasts if p[1] == s.id]
         if requested:
+            witnessed = sum(p in successful_pairs for p in requested)
+            row["outcome"] = ("witnessed_contrast" if witnessed == len(requested)
+                              else "partially_witnessed_contrast" if witnessed
+                              else "failed_contrast")
             row["contrast_requests"] = [
                 {"condition_id": p[0], "status": "witnessed" if p in successful_pairs else "failed"}
                 for p in requested
@@ -187,13 +190,14 @@ def synthesize(source: World, target: World, *, roles: Mapping[str, str],
         outcomes.append(row)
     target_only = [_ref(target,t) for t in target.relations if t.id not in matched]
     unresolved = [r["source"]["id"] for r in outcomes if r["outcome"] in
-                  {"unmapped","source_unknown","target_unknown","unresolved_conflict","partially_witnessed_contrast"}
-                  or r["source"]["id"] in failed_properties]
+                  {"unmapped","source_unknown","target_unknown","unresolved_conflict",
+                   "partially_witnessed_contrast","failed_contrast"}]
     review = [r["source"]["id"] for r in outcomes if r["outcome"] in
-              {"declared_displacement","analogical_proposal","witnessed_contrast","partially_witnessed_contrast"}]
+              {"declared_displacement","analogical_proposal","witnessed_contrast",
+               "partially_witnessed_contrast","failed_contrast"}]
     contract = {"roles": roles, "contrasts": [list(p) for p in contrasts],
                 "analogies": list(analogies), "displacements": displacements}
-    plan = {"schema": 1, "source_sha256": digest(source.record()),
+    plan = {"schema": 2, "source_sha256": digest(source.record()),
             "target_sha256": digest(target.record()), "contract_sha256": digest(contract),
             "outcomes": outcomes, "derived": derived, "target_only": target_only,
             "unresolved": unresolved, "review_required": review,

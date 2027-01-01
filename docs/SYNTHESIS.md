@@ -24,7 +24,13 @@ proposal, or declared displacement. An analogy is a typed hypothesis with
 target truth UNKNOWN: a known target contradiction is not overwritten. Target-only
 relationships are separately reported, and failed contrast requests are visible.
 Displacements are explicit and reviewable; a displacement request cannot mask
-a known aligned contradiction. A hash-bound plan can be recompiled and compared
+a known aligned contradiction. A known aligned agreement is flagged as
+`displacement_agrees_with_target` rather than silently treated as absence.
+Identifiers and role bindings with surrounding whitespace are rejected rather
+than normalized; operands must be a list or tuple, not a scalar string.
+Each contrast property's row includes ordered `contrast_requests` with separate
+witnessed/failed statuses. If one request succeeds and another fails, retain
+the valid witness but include the property in both unresolved and review lists. A hash-bound plan can be recompiled and compared
 with its frozen inputs to reject tampering. No plan is marked semantically final.
 
 The initial synthetic test exercises a shared delivery pattern with conflicting

@@ -8,6 +8,11 @@ from dataclasses import dataclass, asdict
 from collections.abc import Mapping
 from .engine import digest, require, valid_value
 
+
+def _identifier(value):
+    """Reject surrounding whitespace rather than silently alias identifiers."""
+    return isinstance(value, str) and bool(value) and value == value.strip()
+
 @dataclass(frozen=True)
 class Relation:
     id: str
@@ -18,10 +23,11 @@ class Relation:
     status: str = "interpretation"
 
     def __post_init__(self):
+        require(isinstance(self.operands, (tuple, list)), "operands must be a sequence of identifiers")
         object.__setattr__(self, "operands", tuple(self.operands))
-        require(all(isinstance(x, str) and x.strip() for x in
-                    (self.id, self.predicate, self.witness, *self.operands)),
-                "blank relation field")
+        require(all(_identifier(x) for x in (self.id, self.predicate, *self.operands)),
+                "blank or padded relation identifier")
+        require(isinstance(self.witness, str) and bool(self.witness.strip()), "blank witness")
         require(bool(self.operands), "relation requires operands")
         require(valid_value(self.value), "invalid truth value")
         require(self.status in {"observation", "interpretation", "hypothesis", "established"},
@@ -42,7 +48,7 @@ class World:
 
     def __post_init__(self):
         object.__setattr__(self, "relations", tuple(self.relations))
-        require(isinstance(self.id, str) and bool(self.id.strip()), "missing world identity")
+        require(_identifier(self.id), "blank or padded world identity")
         require(bool(self.relations), "empty world")
         require(len({r.id for r in self.relations}) == len(self.relations),
                 "duplicate relation ID")
@@ -78,8 +84,8 @@ def synthesize(source: World, target: World, *, roles: Mapping[str, str],
     require(source.id != target.id, "worlds must be distinct")
     require(isinstance(roles, Mapping), "roles must be an explicit mapping")
     roles = dict(roles)
-    require(all(isinstance(v, str) and v.strip() for item in roles.items() for v in item),
-            "invalid role binding")
+    require(all(_identifier(v) for item in roles.items() for v in item),
+            "invalid or padded role binding")
     require(len(set(roles.values())) == len(roles), "non-injective role mapping")
     source_terms = {o for r in source.relations for o in r.operands}
     require(set(roles) <= source_terms, "unknown source role")
@@ -131,7 +137,10 @@ def synthesize(source: World, target: World, *, roles: Mapping[str, str],
                 "witnesses": [_ref(source,a), _ref(source,b), _ref(target,ta), _ref(target,tb)],
                 "status": "derived_in_declared_worlds_only"
             })
-    resolved = {c["source_property_id"] for c in derived}
+    successful_pairs = {(c["source_condition_id"], c["source_property_id"]) for c in derived}
+    resolved = {p[1] for p in successful_pairs}
+    failed_requests = [list(p) for p in contrasts if p not in successful_pairs]
+    failed_properties = {p[1] for p in failed_requests}
     outcomes = []
     matched = set()
     for s in source.relations:
@@ -144,6 +153,10 @@ def synthesize(source: World, target: World, *, roles: Mapping[str, str],
                               and s.value is not None and s.value is not t.value
                               else "declared_displacement")
             row["reason"] = displacements[s.id]
+            # Displacement remains reviewable even when the target supports it.
+            row["displacement_agrees_with_target"] = (
+                t is not None and s.value is not None and t.value is not None and s.value is t.value
+            )
         elif key is None:
             row["outcome"] = "unmapped"
         elif s.value is None:
@@ -161,14 +174,19 @@ def synthesize(source: World, target: World, *, roles: Mapping[str, str],
                                "target_truth": None}
         else:
             row["outcome"] = "target_unknown"
+        requested = [p for p in contrasts if p[1] == s.id]
+        if requested:
+            row["contrast_requests"] = [
+                {"condition_id": p[0], "status": "witnessed" if p in successful_pairs else "failed"}
+                for p in requested
+            ]
         outcomes.append(row)
     target_only = [_ref(target,t) for t in target.relations if t.id not in matched]
     unresolved = [r["source"]["id"] for r in outcomes if r["outcome"] in
-                  {"unmapped","source_unknown","target_unknown","unresolved_conflict"}]
+                  {"unmapped","source_unknown","target_unknown","unresolved_conflict"}
+                  or r["source"]["id"] in failed_properties]
     review = [r["source"]["id"] for r in outcomes if r["outcome"] in
               {"declared_displacement","analogical_proposal","witnessed_contrast"}]
-    failed_requests = [list(p) for p in contrasts if not any(
-        d["source_condition_id"] == p[0] and d["source_property_id"] == p[1] for d in derived)]
     contract = {"roles": roles, "contrasts": [list(p) for p in contrasts],
                 "analogies": list(analogies), "displacements": displacements}
     plan = {"schema": 1, "source_sha256": digest(source.record()),

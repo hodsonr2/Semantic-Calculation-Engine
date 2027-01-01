@@ -136,5 +136,46 @@ class SynthesisTests(unittest.TestCase):
         k["displacements"]={}
         with self.assertRaises(ValueError): verify_plan(plan,s,t,**k)
 
+    def test_reject_padded_identifiers_and_scalar_operands(self):
+        for bad in (" router_A", "router_A ", "\t", ""):
+            with self.subTest(bad=bad):
+                for fields in ((bad,"predicate",("operand",)), ("id",bad,("operand",)),
+                               ("id","predicate",(bad,))):
+                    with self.assertRaises(ValueError): Relation(*fields, True, "witness")
+                with self.assertRaises(ValueError): World(bad,fixture()[0].relations)
+                s,t,k=fixture(); k["roles"]["router_A"]=bad
+                with self.assertRaises(ValueError): synthesize(s,t,**k)
+        with self.assertRaises(ValueError): Relation("id","predicate","AB",True,"witness")
+
+    def test_displacement_with_known_agreement_is_flagged(self):
+        s,t,k=fixture(tb=False)
+        k["contrasts"]=[]; k["displacements"]["b"]="editorial displacement"
+        row=synthesize(s,t,**k)["outcomes"][1]
+        self.assertEqual(row["outcome"],"declared_displacement")
+        self.assertIs(row["displacement_agrees_with_target"],True)
+        s,t,k=fixture(); k["contrasts"]=[]; k["displacements"]["b"]="editorial displacement"
+        row=synthesize(s,t,**k)["outcomes"][1]
+        self.assertEqual(row["outcome"],"unresolved_conflict")
+        self.assertIs(row["displacement_agrees_with_target"],False)
+
+    def test_partial_contrast_has_per_request_outcomes(self):
+        s,t,k=fixture()
+        s=World(s.id,s.relations+(Relation("e","second_condition",("router_A",),True,"source"),))
+        t=World(t.id,t.relations+(Relation("te","second_condition",("router_B",),False,"target"),))
+        k["contrasts"]=[("a","b"),("e","b")]
+        plan=synthesize(s,t,**k)
+        row=plan["outcomes"][1]
+        self.assertEqual(row["outcome"],"witnessed_contrast")
+        self.assertEqual(row["contrast_requests"],[
+            {"condition_id":"a","status":"witnessed"},{"condition_id":"e","status":"failed"}])
+        self.assertEqual(plan["failed_contrast_requests"],[["e","b"]])
+        self.assertIn("b",plan["unresolved"])
+        self.assertIn("b",plan["review_required"])
+        self.assertEqual(plan["status"],"unresolved")
+        self.assertTrue(verify_plan(plan,s,t,**k))
+        tampered=copy.deepcopy(plan)
+        tampered["outcomes"][1]["contrast_requests"][1]["status"]="witnessed"
+        with self.assertRaises(ValueError): verify_plan(tampered,s,t,**k)
+
 if __name__ == "__main__":
     unittest.main()

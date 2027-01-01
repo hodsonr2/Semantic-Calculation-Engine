@@ -165,7 +165,7 @@ class SynthesisTests(unittest.TestCase):
         k["contrasts"]=[("a","b"),("e","b")]
         plan=synthesize(s,t,**k)
         row=plan["outcomes"][1]
-        self.assertEqual(row["outcome"],"witnessed_contrast")
+        self.assertEqual(row["outcome"],"partially_witnessed_contrast")
         self.assertEqual(row["contrast_requests"],[
             {"condition_id":"a","status":"witnessed"},{"condition_id":"e","status":"failed"}])
         self.assertEqual(plan["failed_contrast_requests"],[["e","b"]])
@@ -176,6 +176,34 @@ class SynthesisTests(unittest.TestCase):
         tampered=copy.deepcopy(plan)
         tampered["outcomes"][1]["contrast_requests"][1]["status"]="witnessed"
         with self.assertRaises(ValueError): verify_plan(tampered,s,t,**k)
+        tampered=copy.deepcopy(plan)
+        tampered["outcomes"][1]["outcome"]="witnessed_contrast"
+        with self.assertRaises(ValueError): verify_plan(tampered,s,t,**k)
+
+    def test_multi_request_aggregate_exhaustive(self):
+        # Independent oracle for two conditions sharing one property.
+        counts=[0,0,0]
+        for a,ta,e,te,b,tb in itertools.product([False,True,None],repeat=6):
+            s,t,k=fixture(a,ta,b,tb)
+            s=World(s.id,s.relations+(Relation("e","second_condition",("router_A",),e,"source"),))
+            t=World(t.id,t.relations+(Relation("te","second_condition",("router_B",),te,"target"),))
+            k["contrasts"]=[("a","b"),("e","b")]
+            plan=synthesize(s,t,**k)
+            row=plan["outcomes"][1]
+            opposite=b is not None and tb is not None and b is not tb
+            expected=[a is True and ta is True and opposite,
+                      e is True and te is True and opposite]
+            self.assertEqual([v["status"]=="witnessed" for v in row["contrast_requests"]],expected)
+            n=sum(expected);counts[n]+=1
+            self.assertEqual("b" in plan["unresolved"],not all(expected))
+            self.assertEqual(len(plan["derived"]),n)
+            if n:
+                self.assertEqual(row["outcome"],"witnessed_contrast" if n==2 else "partially_witnessed_contrast")
+                self.assertIn("b",plan["review_required"])
+            else:
+                self.assertNotIn(row["outcome"],{"witnessed_contrast","partially_witnessed_contrast"})
+            self.assertTrue(verify_plan(plan,s,t,**k))
+        self.assertEqual(counts,[695,32,2])
 
 if __name__ == "__main__":
     unittest.main()

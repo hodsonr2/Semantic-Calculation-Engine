@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "authority": {"C":"developer","G":"developer","CI":"ci"},
+  "query": {"target_ref":"pr/20","candidate_head":"H1","current_head":"H1","notice_id":"n","peer":"G","ci_actor":"CI","deadline_elapsed":true},
+  "events": [
+    {"event_id":"n","actor":"C","channel":"github","target_ref":"pr/20","head_sha":"H1","kind":"notice","version":1,"payload_digest":"synthetic","authority":"developer","timestamp":"2027-01-01T00:00:00Z","source_ref":"fixture:n"},
+    {"event_id":"a","actor":"G","channel":"github","target_ref":"pr/20","head_sha":"H1","kind":"ack","version":1,"payload_digest":"synthetic","authority":"developer","timestamp":"2027-01-01T00:01:00Z","source_ref":"fixture:a","parent_id":"n"}
+  ]
+}

@@ -60,7 +60,11 @@ class SynthesisTests(unittest.TestCase):
         import json
         s,t,k=fixture()
         data=json.loads(json.dumps({"schema":1,"source":s.record(),"target":t.record(),"contract":k}))
-        self.assertEqual(compile_request(data),synthesize(s,t,**k))
+        plan=compile_request(data)
+        self.assertEqual(plan,synthesize(s,t,**k))
+        self.assertEqual(plan["schema"],2)
+        old=copy.deepcopy(plan); old["schema"]=1
+        with self.assertRaises(ValueError): verify_plan(old,s,t,**k)
 
     def test_no_silent_equivalence(self):
         s,t,k=fixture()
@@ -90,7 +94,10 @@ class SynthesisTests(unittest.TestCase):
         self.assertEqual(p["outcomes"][2]["outcome"],"unmapped")
         s,t,k=fixture(b=None)
         p=synthesize(s,t,**k)
-        self.assertEqual(p["outcomes"][1]["outcome"],"source_unknown")
+        self.assertEqual(p["outcomes"][1]["outcome"],"failed_contrast")
+        self.assertEqual(p["outcomes"][1]["semantic_relation"],"source_unknown")
+        k["contrasts"]=[]
+        self.assertEqual(synthesize(s,t,**k)["outcomes"][1]["outcome"],"source_unknown")
         self.assertEqual(p["derived"],[])
 
     def test_reject_alias_collision_and_conflicting_instructions(self):
@@ -197,13 +204,81 @@ class SynthesisTests(unittest.TestCase):
             n=sum(expected);counts[n]+=1
             self.assertEqual("b" in plan["unresolved"],not all(expected))
             self.assertEqual(len(plan["derived"]),n)
+            expected_relation=("source_unknown" if b is None else "target_unknown" if tb is None
+                               else "retained" if b is tb else "opposed")
+            self.assertEqual(row["semantic_relation"],expected_relation)
             if n:
                 self.assertEqual(row["outcome"],"witnessed_contrast" if n==2 else "partially_witnessed_contrast")
                 self.assertIn("b",plan["review_required"])
             else:
-                self.assertNotIn(row["outcome"],{"witnessed_contrast","partially_witnessed_contrast"})
+                self.assertEqual(row["outcome"],"failed_contrast")
+                self.assertIn("b",plan["review_required"])
             self.assertTrue(verify_plan(plan,s,t,**k))
         self.assertEqual(counts,[695,32,2])
+
+    def test_failed_contrast_remains_loud_across_relation_states(self):
+        # Frozen one-request control: failure cannot masquerade as retention,
+        # missing mapping, UNKNOWN, or an ordinary unresolved opposition.
+        for b,tb,expected in [(False,False,"retained"),(None,True,"source_unknown"),
+                              (True,None,"target_unknown"),(True,False,"opposed")]:
+            s,t,k=fixture(a=False,b=b,tb=tb)
+            plan=synthesize(s,t,**k); row=plan["outcomes"][1]
+            self.assertEqual(plan["schema"],2)
+            self.assertEqual((row["outcome"],row["semantic_relation"]),("failed_contrast",expected))
+            self.assertEqual(row["contrast_requests"],[{"condition_id":"a","status":"failed"}])
+            self.assertIn("b",plan["unresolved"]); self.assertIn("b",plan["review_required"])
+            self.assertEqual(plan["status"],"unresolved")
+            self.assertEqual(row["source"]["value"],b); self.assertEqual(row["target"]["value"],tb)
+            bad=copy.deepcopy(plan); bad["outcomes"][1]["outcome"]="retained"
+            with self.assertRaises(ValueError): verify_plan(bad,s,t,**k)
+            bad=copy.deepcopy(plan); bad["outcomes"][1]["semantic_relation"]="fake"
+            with self.assertRaises(ValueError): verify_plan(bad,s,t,**k)
+        s,t,k=fixture(); del k["roles"]["router_A"]
+        row=synthesize(s,t,**k)["outcomes"][1]
+        self.assertEqual((row["outcome"],row["semantic_relation"]),("failed_contrast","unmapped"))
+
+    def test_request_order_does_not_change_primary_or_semantic_relation(self):
+        s,t,k=fixture()
+        s=World(s.id,s.relations+(Relation("e","second_condition",("router_A",),True,"source"),))
+        t=World(t.id,t.relations+(Relation("te","second_condition",("router_B",),False,"target"),))
+        k["contrasts"]=[("a","b"),("e","b")]
+        p=synthesize(s,t,**k); k["contrasts"].reverse(); q=synthesize(s,t,**k)
+        for field in ("outcome","semantic_relation"):
+            self.assertEqual(p["outcomes"][1][field],q["outcomes"][1][field])
+        self.assertEqual(p["unresolved"],q["unresolved"])
+        self.assertEqual(p["review_required"],q["review_required"])
+        self.assertEqual(p["outcomes"][1]["contrast_requests"],list(reversed(q["outcomes"][1]["contrast_requests"])))
+
+    def test_no_request_preserves_classification(self):
+        for b,tb,status,relation in [(True,True,"retained","retained"),
+                                     (None,True,"source_unknown","source_unknown"),
+                                     (True,None,"target_unknown","target_unknown"),
+                                     (True,False,"unresolved_conflict","opposed")]:
+            s,t,k=fixture(b=b,tb=tb); k["contrasts"]=[]
+            row=synthesize(s,t,**k)["outcomes"][1]
+            self.assertEqual((row["outcome"],row["semantic_relation"]),(status,relation))
+            self.assertNotIn("contrast_requests",row)
+
+    def test_three_request_aggregate_oracle(self):
+        counts=[0,0,0,0]
+        for bits in itertools.product([False,True,None],repeat=8):
+            a,ta,e,te,f,tf,b,tb=bits
+            s=World("s",tuple(Relation(k,k,("X",),v,"synthetic")
+                              for k,v in zip("aefb",(a,e,f,b))))
+            t=World("t",tuple(Relation("t"+k,k,("Y",),v,"synthetic")
+                              for k,v in zip("aefb",(ta,te,tf,tb))))
+            plan=synthesize(s,t,roles={"X":"Y"},contrasts=[(k,"b") for k in "aef"])
+            row=plan["outcomes"][-1]
+            n=sum(set([(left,b),(right,tb)]) >= {(True,False),(True,True)}
+                  for left,right in [(a,ta),(e,te),(f,tf)])
+            counts[n]+=1
+            expected=("failed_contrast" if n==0 else "witnessed_contrast" if n==3
+                      else "partially_witnessed_contrast")
+            self.assertEqual(row["outcome"],expected)
+            self.assertEqual(len(plan["derived"]),n)
+            self.assertEqual("b" in plan["unresolved"],n<3)
+            self.assertIn("b",plan["review_required"])
+        self.assertEqual(counts,[6127,384,48,2])
 
 if __name__ == "__main__":
     unittest.main()

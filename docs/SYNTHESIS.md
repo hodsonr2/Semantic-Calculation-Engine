@@ -18,10 +18,14 @@ condition => not-property across the declared worlds. This is a bounded new
 conclusion computed from two separate witnesses, not a universal generalization
 or proof that the role alignment is justified.
 
-Every ordered source relation receives one status: retained, witnessed contrast,
-partially witnessed contrast,
-unresolved conflict, target unknown, source unknown, unmapped, analogical
-proposal, or declared displacement. An analogy is a typed hypothesis with
+Every ordered source relation receives one primary `outcome` from a closed
+set: `retained`, `witnessed_contrast`, `partially_witnessed_contrast`,
+`failed_contrast`, `unresolved_conflict`, `target_unknown`, `source_unknown`,
+`unmapped`, `analogical_proposal`, or `declared_displacement`. A separate
+`semantic_relation` reports the underlying alignment: `unmapped`,
+`source_unknown`, `target_unknown`, `retained`, or `opposed` (in this
+precedence order). It remains independent of requests, proposals, and
+displacements; raw source/target values remain available. An analogy is a typed hypothesis with
 target truth UNKNOWN: a known target contradiction is not overwritten. Target-only
 relationships are separately reported, and failed contrast requests are visible.
 Displacements are explicit and reviewable; a displacement request cannot mask
@@ -30,11 +34,19 @@ a known aligned contradiction. A known aligned agreement is flagged as
 Identifiers and role bindings with surrounding whitespace are rejected rather
 than normalized; operands must be a list or tuple, not a scalar string.
 Each contrast property's row includes ordered `contrast_requests` with separate
-witnessed/failed statuses. If one request succeeds and another fails, mark the row
-`partially_witnessed_contrast`, retain the valid witness, and include the property
-in both unresolved and review lists. Only all-successful requested contrasts
-are labeled `witnessed_contrast`; individual failures remain explicit. Clients
-should recognize the new status and recompile old serialized plans. A hash-bound plan can be recompiled and compared
+witnessed/failed statuses. A property with requests gets exactly one primary
+status: all witnessed → `witnessed_contrast`; some witnessed →
+`partially_witnessed_contrast`; none witnessed → `failed_contrast`.
+Both partial and failed appear in the unresolved and review lists. This
+takes precedence over clean-looking retention, opposition, unmapped or
+UNKNOWN labels; the independent semantic relation and evidence remain visible.
+Failure to witness is not evidence that the underlying property is false.
+Rows without requests retain the previous outcome classifications.
+Malformed contracts still raise an error rather than returning a plan.
+Input request schema remains 1; output plan schema is now 2 because
+the primary status contract changed. Consumers must recognize the new
+status and reject/recompile schema-1 plans, not silently interpret them.
+A hash-bound plan can be recompiled and compared
 with its frozen inputs to reject tampering. No plan is marked semantically final.
 
 The initial synthetic test exercises a shared delivery pattern with conflicting

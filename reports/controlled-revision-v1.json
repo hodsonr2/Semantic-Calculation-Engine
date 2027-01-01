@@ -1,0 +1,262 @@
+{
+  "experiment": "controlled-revision-v1",
+  "python": "3.12.16",
+  "revisions": {
+    "narrative/passive": {
+      "status": "match",
+      "form_changed": true,
+      "same_words": false
+    },
+    "narrative/roles": {
+      "status": "changed",
+      "form_changed": false,
+      "same_words": true
+    },
+    "narrative/time": {
+      "status": "changed",
+      "form_changed": false,
+      "same_words": true
+    },
+    "narrative/order": {
+      "status": "changed",
+      "form_changed": false,
+      "same_words": true
+    },
+    "narrative/omission": {
+      "status": "changed",
+      "form_changed": false,
+      "same_words": false
+    },
+    "narrative/duplicate": {
+      "status": "changed",
+      "form_changed": false,
+      "same_words": false
+    },
+    "narrative/unparsed": {
+      "status": "unknown",
+      "form_changed": null,
+      "same_words": false
+    },
+    "policy/polarity": {
+      "status": "changed",
+      "form_changed": false,
+      "same_words": false
+    },
+    "policy/modality": {
+      "status": "changed",
+      "form_changed": false,
+      "same_words": false
+    },
+    "transfer/report": {
+      "status": "match",
+      "form_changed": true,
+      "same_words": false
+    },
+    "transfer/reverse": {
+      "status": "changed",
+      "form_changed": true,
+      "same_words": false
+    }
+  },
+  "fifty_revisions": {
+    "input_bytes": 33935,
+    "ms": {
+      "cold": [
+        140.181,
+        115.677,
+        103.137,
+        107.254,
+        133.723,
+        129.061,
+        82.421,
+        111.51,
+        131.7
+      ],
+      "source_once": [
+        89.449,
+        65.096,
+        87.907,
+        74.851,
+        73.992,
+        149.997,
+        61.525,
+        72.985,
+        58.301
+      ],
+      "reuse": [
+        50.203,
+        45.398,
+        43.068,
+        53.218,
+        55.283,
+        61.764,
+        48.505,
+        53.646,
+        61.691
+      ]
+    },
+    "median_ms": {
+      "cold": 115.677,
+      "source_once": 73.992,
+      "reuse": 53.218
+    }
+  },
+  "short": {
+    "source_text_bytes": 4398,
+    "flat": {
+      "bytes": 21091,
+      "zlib_bytes": 760,
+      "median_encode_decode_us": 478.3
+    },
+    "factored": {
+      "bytes": 19951,
+      "zlib_bytes": 791,
+      "median_encode_decode_us": 642.3
+    }
+  },
+  "long": {
+    "source_text_bytes": 11198,
+    "flat": {
+      "bytes": 27891,
+      "zlib_bytes": 978,
+      "median_encode_decode_us": 500.8
+    },
+    "factored": {
+      "bytes": 20087,
+      "zlib_bytes": 809,
+      "median_encode_decode_us": 659.9
+    }
+  },
+  "quorum_good_bad": {
+    "commits": {
+      "retained": {
+        "2": [
+          8,
+          0
+        ],
+        "6": [
+          8,
+          0
+        ],
+        "8": [
+          8,
+          0
+        ]
+      },
+      "fresh": {
+        "2": [
+          8,
+          0
+        ],
+        "6": [
+          8,
+          0
+        ],
+        "8": [
+          8,
+          0
+        ]
+      },
+      "dispersed": {
+        "2": [
+          8,
+          8
+        ],
+        "6": [
+          8,
+          0
+        ],
+        "8": [
+          0,
+          0
+        ]
+      },
+      "shared": {
+        "2": [
+          6,
+          2
+        ],
+        "6": [
+          6,
+          2
+        ],
+        "8": [
+          6,
+          2
+        ]
+      },
+      "missing": {
+        "2": [
+          0,
+          0
+        ],
+        "6": [
+          0,
+          0
+        ],
+        "8": [
+          0,
+          0
+        ]
+      },
+      "placebo": {
+        "2": [
+          0,
+          0
+        ],
+        "6": [
+          0,
+          0
+        ],
+        "8": [
+          0,
+          0
+        ]
+      },
+      "placebo_twice": {
+        "2": [
+          0,
+          0
+        ],
+        "6": [
+          0,
+          0
+        ],
+        "8": [
+          0,
+          0
+        ]
+      }
+    },
+    "cost": {
+      "retained": {
+        "checks": 256,
+        "elapsed_us": 5924
+      },
+      "fresh": {
+        "checks": 256,
+        "elapsed_us": 18263
+      },
+      "dispersed": {
+        "checks": 256,
+        "elapsed_us": 4138
+      },
+      "shared": {
+        "checks": 256,
+        "elapsed_us": 3486
+      },
+      "missing": {
+        "checks": 256,
+        "elapsed_us": 2666
+      },
+      "placebo": {
+        "checks": 256,
+        "elapsed_us": 2947
+      },
+      "placebo_twice": {
+        "checks": 512,
+        "elapsed_us": 4916
+      }
+    }
+  }
+}

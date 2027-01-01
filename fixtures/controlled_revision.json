@@ -1,0 +1,19 @@
+[
+  ["narrative", "Before noon, Lio warned Mira. After noon, Mira thanked Lio.", [
+    ["passive", "Before noon, Mira was warned by Lio. After noon, Mira thanked Lio.", "match", true],
+    ["roles", "Before noon, Mira warned Lio. After noon, Mira thanked Lio.", "changed", false],
+    ["time", "After noon, Lio warned Mira. Before noon, Mira thanked Lio.", "changed", false],
+    ["order", "After noon, Mira thanked Lio. Before noon, Lio warned Mira.", "changed", false],
+    ["omission", "Before noon, Lio warned Mira.", "changed", false],
+    ["duplicate", "Before noon, Lio warned Mira. After noon, Mira thanked Lio. After noon, Mira thanked Lio.", "changed", false],
+    ["unparsed", "Before noon, Lio warned Mira. Nobody knows why.", "unknown", null]
+  ]],
+  ["policy", "UnitA must not notify UnitB.", [
+    ["polarity", "UnitA must notify UnitB.", "changed", false],
+    ["modality", "UnitA may not notify UnitB.", "changed", false]
+  ]],
+  ["transfer", "Station9 inspected Site4.", [
+    ["report", "Site4 was inspected by Station9.", "match", true],
+    ["reverse", "Station9 was inspected by Site4.", "changed", true]
+  ]]
+]

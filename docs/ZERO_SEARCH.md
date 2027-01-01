@@ -118,12 +118,33 @@ each factor. Single-node projections are still marginals.
 An oversized component yields `incomplete_search` and no global claims or
 partial family. This bound is per-component domain size, not global evaluation
 budget; explicit `max_evaluations` and other unsupported input keys fail closed.
-The existing `zeros` API remains unchanged. The adapter fully evaluates the
-small graph per local row, and its `local_rule_evaluations` metric excludes
-setup, scope discovery, example validation and transaction overhead. It is
-not an incremental scoped evaluator. Storage may grow with the largest local
-factor; no universal speedup claimed. The result is a product representation,
-not evidence that the input semantic constraints are true or complete.
+The existing `zeros` API remains unchanged. By default, each local row
+evaluates only editable-dependent rule ancestors of that factor's hard
+constraints and projections, in topological order. Fixed ancestors use the
+validated **current** snapshot, including earlier interventions; a fresh
+overlay is used per row. Unrequested descendants (including cross-factor
+expressions) are not evaluated. This partial view is not a complete State:
+materialized global examples still use full evaluation and transaction checks.
+The keyword `evaluation="full"` on the Python factorized API retains the
+previous local evaluation path for matched comparisons. The per-row evaluation
+count excludes setup, scope discovery, example validation and transaction
+overhead; it is an actual count of locally evaluated rules, not total cost.
+Both modes preserve exactly the same diagnostics, rows, projection and
+transactions aside from this work counter. The CLI uses the scoped default.
+This is query-scoped evaluation, not inter-update incremental caching.
+Storage may grow with the largest local factor; no universal speedup claimed.
+The result is a product representation, not evidence that the input semantic
+constraints are true or complete.
+
+For a matched output benchmark run `python -m experiments.scoped_zeros`.
+Both modes use the same cap of one materialized example and the same
+representation. The equality-pair fixture evaluates 4 assignments per pair
+and 5 local rules per assignment in scoped mode, versus all 5n rules in full
+mode. At 100 pairs, both represent 2^100 valid assignments via 200 local rows:
+2,000 vs 200,000 local rule evaluations. Whole-search CPU includes validation,
+plan construction, local scoring and example checking; fixture setup is timed
+separately. Benchmark JSON differs only by the work counter. The example is
+synthetic and structurally separable, not evidence of general reasoning gains.
 
 CLI example using the existing synthetic fixture, explicitly replacing its
 pruned evaluation budget with the component bound:

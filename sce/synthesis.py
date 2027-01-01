@@ -165,7 +165,11 @@ def synthesize(source: World, target: World, *, roles: Mapping[str, str],
             if s.value is t.value:
                 row["outcome"] = "retained"
             else:
-                row["outcome"] = "witnessed_contrast" if s.id in resolved else "unresolved_conflict"
+                if s.id in resolved:
+                    row["outcome"] = ("partially_witnessed_contrast" if s.id in failed_properties
+                                      else "witnessed_contrast")
+                else:
+                    row["outcome"] = "unresolved_conflict"
             # Do not overwrite the original target assertion.
         elif s.id in analogies:
             row["outcome"] = "analogical_proposal"
@@ -183,10 +187,10 @@ def synthesize(source: World, target: World, *, roles: Mapping[str, str],
         outcomes.append(row)
     target_only = [_ref(target,t) for t in target.relations if t.id not in matched]
     unresolved = [r["source"]["id"] for r in outcomes if r["outcome"] in
-                  {"unmapped","source_unknown","target_unknown","unresolved_conflict"}
+                  {"unmapped","source_unknown","target_unknown","unresolved_conflict","partially_witnessed_contrast"}
                   or r["source"]["id"] in failed_properties]
     review = [r["source"]["id"] for r in outcomes if r["outcome"] in
-              {"declared_displacement","analogical_proposal","witnessed_contrast"}]
+              {"declared_displacement","analogical_proposal","witnessed_contrast","partially_witnessed_contrast"}]
     contract = {"roles": roles, "contrasts": [list(p) for p in contrasts],
                 "analogies": list(analogies), "displacements": displacements}
     plan = {"schema": 1, "source_sha256": digest(source.record()),

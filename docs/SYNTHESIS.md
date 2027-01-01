@@ -19,6 +19,7 @@ conclusion computed from two separate witnesses, not a universal generalization
 or proof that the role alignment is justified.
 
 Every ordered source relation receives one status: retained, witnessed contrast,
+partially witnessed contrast,
 unresolved conflict, target unknown, source unknown, unmapped, analogical
 proposal, or declared displacement. An analogy is a typed hypothesis with
 target truth UNKNOWN: a known target contradiction is not overwritten. Target-only
@@ -29,8 +30,11 @@ a known aligned contradiction. A known aligned agreement is flagged as
 Identifiers and role bindings with surrounding whitespace are rejected rather
 than normalized; operands must be a list or tuple, not a scalar string.
 Each contrast property's row includes ordered `contrast_requests` with separate
-witnessed/failed statuses. If one request succeeds and another fails, retain
-the valid witness but include the property in both unresolved and review lists. A hash-bound plan can be recompiled and compared
+witnessed/failed statuses. If one request succeeds and another fails, mark the row
+`partially_witnessed_contrast`, retain the valid witness, and include the property
+in both unresolved and review lists. Only all-successful requested contrasts
+are labeled `witnessed_contrast`; individual failures remain explicit. Clients
+should recognize the new status and recompile old serialized plans. A hash-bound plan can be recompiled and compared
 with its frozen inputs to reject tampering. No plan is marked semantically final.
 
 The initial synthetic test exercises a shared delivery pattern with conflicting
